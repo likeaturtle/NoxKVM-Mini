@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute the production boot gate for both board variants, without hardware."""
+"""Execute the production boot gate for the supported boards, without hardware."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -8,10 +8,13 @@ root = Path(__file__).resolve().parents[3]
 source = (root / 'main/main.c').read_text()
 start = source.index('    esp_err_t ret = nvs_flash_init();', source.index('void app_main(void)'))
 end = source.index('    p4_device_set_wake_on_lan_available(false);', start)
+progress_start = source.index('static void show_reset_progress(void)')
+progress_end = source.index('static void flush_console(void)', progress_start)
 prefix = r'''
 #include <assert.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include "jetkvm_board_config.h"
 typedef int esp_err_t;
 #define ESP_OK 0
 #define ESP_LOGE(...) ((void)0)
@@ -21,9 +24,8 @@ static int nvs_error, reset_error, commit_error, continued, radio_calls, progres
 static int screen_error, screen_calls, usb_debugging_starts, started_this_boot;
 static bool pending;
 static int nvs_flash_init(void) { return nvs_error; }
-static void show_reset_progress(void) { ++progress_calls; }
 static int jetkvm_factory_reset_boot_begin(void (*show)(void)) {
-    if (pending) show();
+    if (pending) { ++progress_calls; show(); }
     return reset_error;
 }
 static bool jetkvm_factory_reset_pending(void) { return pending; }
@@ -60,6 +62,7 @@ static void jetkvm_screen_set_wifi_access_point_handler(const char *(*handler)(b
     ++wifi_access_point_handlers;
 }
 #endif
+''' + source[progress_start:progress_end] + r'''
 static void boot(void) {
     started_this_boot = 0;
 '''
@@ -68,7 +71,8 @@ suffix = r'''
 }
 int main(void) {
     pending=true;nvs_error=1;boot();assert(!progress_calls&&!continued&&!radio_calls&&!screen_calls);
-    nvs_error=0;reset_error=1;boot();assert(progress_calls==1&&!continued&&!radio_calls&&!screen_calls);
+    nvs_error=0;reset_error=1;boot();assert(progress_calls==1&&!continued&&!radio_calls);
+    assert(screen_calls == JETKVM_BOARD_HAS_LOCAL_SCREEN);
     assert(!usb_debugging_starts);
     reset_error=0;
 #if JETKVM_BOARD_WIFI
@@ -86,19 +90,24 @@ int main(void) {
 #endif
     /* Normal boots show the logo too; display failure must not stop boot. */
     int previous_screen_calls=screen_calls;
-    boot();assert(continued==2&&screen_calls==previous_screen_calls+1);
-    screen_error=1;boot();assert(continued==3&&screen_calls==previous_screen_calls+2);
+    boot();assert(continued==2&&screen_calls==previous_screen_calls+JETKVM_BOARD_HAS_LOCAL_SCREEN);
+    screen_error=1;boot();assert(continued==3&&screen_calls==previous_screen_calls+2*JETKVM_BOARD_HAS_LOCAL_SCREEN);
     pending=true;boot();assert(continued==4&&!pending);
     /* Only the boots that continue apply USB debugging, once each. */
     assert(usb_debugging_starts==continued);
+#if JETKVM_BOARD_WAVESHARE_NANO
+    assert(screen_calls == 0 && radio_calls == 0);
+#endif
     puts("Boot gate: reset/radio/commit failure blocks normal services; success continues without reboot: PASS");
 }
 '''
 with tempfile.TemporaryDirectory() as directory:
     path = Path(directory)
     (path / 'test.c').write_text(prefix + source[start:end] + suffix)
-    for wifi in (0, 1):
+    for wifi, waveshare in ((0, 0), (1, 0), (0, 1)):
         subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror',
-                        '-DJETKVM_BOARD_WIFI=' + str(wifi),
+                        '-I', str(root / 'components/jetkvm_board_config/include'),
+                        f'-DJETKVM_BOARD_WIFI={wifi}', f'-DJETKVM_BOARD_ETHERNET={1 - wifi}',
+                        f'-DJETKVM_BOARD_WAVESHARE_NANO={waveshare}',
                         str(path / 'test.c'), '-o', str(path / 'test')], check=True)
         subprocess.run([str(path / 'test')], check=True)

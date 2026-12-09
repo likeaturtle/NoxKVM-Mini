@@ -1,7 +1,7 @@
 #pragma once
 
 /*
- * Board signals in this file are copied from the connector nets. Keep the two
+ * Board signals in this file are copied from the connector nets. Keep the
  * variants explicit: do not infer unlisted connector functions from a signal
  * name or from the peripheral's usual pinout.
  */
@@ -11,8 +11,16 @@
 #endif
 
 #if JETKVM_BOARD_WIFI == JETKVM_BOARD_ETHERNET
-#error "Exactly one JetKVM board variant must be selected"
+#error "Exactly one JetKVM network must be selected"
 #endif
+
+#ifndef JETKVM_BOARD_WAVESHARE_NANO
+#define JETKVM_BOARD_WAVESHARE_NANO 0
+#endif
+
+#define JETKVM_BOARD_HAS_LOCAL_SCREEN (!JETKVM_BOARD_WAVESHARE_NANO)
+#define JETKVM_BOARD_HAS_HDMI_CAPTURE (!JETKVM_BOARD_WAVESHARE_NANO)
+#define JETKVM_BOARD_HAS_TF_STORAGE (!JETKVM_BOARD_WAVESHARE_NANO)
 
 #define JETKVM_SCREEN_PIN_MOSI 3
 #define JETKVM_SCREEN_PIN_BACKLIGHT 4
@@ -34,7 +42,9 @@
 /* Hardware SKU sent to the release API (?sku=) and the cloud (X-Device-SKU).
  * One per board variant because the variants are separate images; the cloud
  * only serves an image built for the SKU that asks. */
-#if JETKVM_BOARD_WIFI
+#if JETKVM_BOARD_WAVESHARE_NANO
+#define JETKVM_DEVICE_SKU "waveshare-p4-nano-wifi6-db"
+#elif JETKVM_BOARD_WIFI
 #define JETKVM_DEVICE_SKU "jetkvm-mini-wireless"
 #else
 #define JETKVM_DEVICE_SKU "jetkvm-mini-ethernet"

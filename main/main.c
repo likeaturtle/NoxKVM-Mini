@@ -915,7 +915,7 @@ static void usb_service_state_changed(
         snapshot->initialized && snapshot->configuration_ready);
 }
 
-#if USB_MSC_BENCHMARK_AUTOMOUNT_FIRST_IMAGE
+#if USB_MSC_BENCHMARK_AUTOMOUNT_FIRST_IMAGE && JETKVM_BOARD_HAS_TF_STORAGE
 static bool benchmark_filename_has_suffix(const char *filename,
                                           const char *suffix)
 {
@@ -1037,6 +1037,10 @@ static const char *wifi_access_point_from_display(bool enable)
 
 static void show_reset_progress(void)
 {
+    if (!JETKVM_BOARD_HAS_LOCAL_SCREEN) {
+        ESP_LOGI(TAG, "Factory reset in progress");
+        return;
+    }
     esp_err_t error = jetkvm_board_network_screen_start();
     if (error != ESP_OK)
         ESP_LOGW(TAG, "Reset display unavailable: %s", esp_err_to_name(error));
@@ -1063,7 +1067,9 @@ void app_main(void)
     p4_staged_diagnostic();
     return;
 #endif
-#if JETKVM_BOARD_WIFI
+#if JETKVM_BOARD_WAVESHARE_NANO
+    ESP_LOGI(TAG, "Board variant: Waveshare ESP32-P4-NANO-WIFI6-DB (Ethernet, headless)");
+#elif JETKVM_BOARD_WIFI
     ESP_LOGI(TAG, "Board variant: wifi (FPC2 screen + ESP32-C5 SDIO)");
 #else
     ESP_LOGI(TAG, "Board variant: ethernet");
@@ -1077,8 +1083,10 @@ void app_main(void)
     ESP_ERROR_CHECK(jetkvm_memory_policy_init());
     /* The video pool is the largest PSRAM owner. Allocating it before the
      * other long-lived owners keeps it contiguous and outside their holes. */
-    ESP_ERROR_CHECK(jetkvm_video_reserve_buffers());
-    p4_edid_set_apply_result_handler(edid_apply_result, NULL);
+    if (JETKVM_BOARD_HAS_HDMI_CAPTURE) {
+        ESP_ERROR_CHECK(jetkvm_video_reserve_buffers());
+        p4_edid_set_apply_result_handler(edid_apply_result, NULL);
+    }
     esp_err_t ret = nvs_flash_init();
 
     /* Never repair unreadable NVS by erasing it: it can contain credentials
@@ -1106,10 +1114,12 @@ void app_main(void)
     }
     /* Show the boot logo before radio and storage initialization can block.
      * Read the reset intent first so pending resets use display defaults. */
-    esp_err_t screen_error = jetkvm_board_network_screen_start();
-    if (screen_error != ESP_OK) {
-        ESP_LOGW(TAG, "JetKVM screen unavailable; local video continues: %s",
-                 esp_err_to_name(screen_error));
+    if (JETKVM_BOARD_HAS_LOCAL_SCREEN) {
+        esp_err_t screen_error = jetkvm_board_network_screen_start();
+        if (screen_error != ESP_OK) {
+            ESP_LOGW(TAG, "JetKVM screen unavailable; local video continues: %s",
+                     esp_err_to_name(screen_error));
+        }
     }
 
 #if JETKVM_BOARD_WIFI
@@ -1147,7 +1157,9 @@ void app_main(void)
     }
 
     p4_device_set_virtual_media_http_available(false);
-#if P4_SKIP_TF_DIAGNOSTIC
+#if !JETKVM_BOARD_HAS_TF_STORAGE
+    ESP_LOGI(TAG, "TF storage disabled for this board");
+#elif P4_SKIP_TF_DIAGNOSTIC
     ESP_LOGW(TAG, "P4_DIAG TF/SDMMC initialization disabled");
 #else
     ret = jetkvm_virtual_media_init();
@@ -1193,7 +1205,9 @@ void app_main(void)
             &keyboard_layout_context);
         use_stored_keyboard_layout();
         p4_device_set_keyboard_layout_available(true);
+    }
 
+    if (JETKVM_BOARD_HAS_HDMI_CAPTURE && jetkvm_settings_is_initialized()) {
         bool host_display_idle_enabled = false;
         if (jetkvm_settings_get_host_display_idle(
                 &host_display_idle_enabled) != ESP_OK) {
@@ -1370,9 +1384,11 @@ void app_main(void)
     jetkvm_access_set_tailscale_address(tailscale_address);
     jetkvm_control_set_default_tailscale_only_context(&(jetkvm_tailscale_only_context_t){
         .get = tailscale_only_get, .set = tailscale_only_set});
-    webrtc_transport_set_video_encode_source(jetkvm_video_get_encode_stats);
-    webrtc_transport_set_hdmi_receiver_source(
-        jetkvm_video_get_hdmi_receiver_stats);
+    if (JETKVM_BOARD_HAS_HDMI_CAPTURE) {
+        webrtc_transport_set_video_encode_source(jetkvm_video_get_encode_stats);
+        webrtc_transport_set_hdmi_receiver_source(
+            jetkvm_video_get_hdmi_receiver_stats);
+    }
     /* The transport's start also starts the HTTP server, which takes
      * uploads, so the hook is in place before it. */
     if (JETKVM_UPLOAD_PAUSES_VIDEO) {
@@ -1389,18 +1405,20 @@ void app_main(void)
         .get = session_timeout_get, .set = session_timeout_set});
     /* Before the transport start: the first deviceCapabilities reply of an
      * rpc channel reports storage_download from this context. */
-    const jetkvm_storage_download_hooks_t storage_download_hooks = {
-        .listener = storage_download_listener,
-        .video_pause = storage_download_video_pause,
-    };
-    jetkvm_storage_download_set_hooks(&storage_download_hooks);
-    const jetkvm_storage_download_context_t storage_download_context = {
-        .start = storage_download_start,
-        .get_state = storage_download_get_state,
-        .cancel = storage_download_cancel,
-    };
-    jetkvm_control_set_default_storage_download_context(
-        &storage_download_context);
+    if (JETKVM_BOARD_HAS_TF_STORAGE) {
+        const jetkvm_storage_download_hooks_t storage_download_hooks = {
+            .listener = storage_download_listener,
+            .video_pause = storage_download_video_pause,
+        };
+        jetkvm_storage_download_set_hooks(&storage_download_hooks);
+        const jetkvm_storage_download_context_t storage_download_context = {
+            .start = storage_download_start,
+            .get_state = storage_download_get_state,
+            .cancel = storage_download_cancel,
+        };
+        jetkvm_control_set_default_storage_download_context(
+            &storage_download_context);
+    }
     ESP_ERROR_CHECK(webrtc_transport_start());
     mdns_advertise();
     if (s_cloud_oidc_validator) {
@@ -1437,7 +1455,9 @@ void app_main(void)
         p4_device_set_ota_available(true);
     }
 
-    jetkvm_board_network_screen_status_start();
+    if (JETKVM_BOARD_HAS_LOCAL_SCREEN) {
+        jetkvm_board_network_screen_status_start();
+    }
 
 #if P4_SKIP_VIDEO_DIAGNOSTIC
     ESP_LOGW(TAG,
@@ -1448,7 +1468,9 @@ void app_main(void)
                  esp_timer_get_time() / 1000000);
     }
 #else
-    ESP_ERROR_CHECK(jetkvm_video_start());
+    if (JETKVM_BOARD_HAS_HDMI_CAPTURE) {
+        ESP_ERROR_CHECK(jetkvm_video_start());
+    }
 #endif
 
     /* Confirms a pending-verify OTA image once userspace proves stable; a

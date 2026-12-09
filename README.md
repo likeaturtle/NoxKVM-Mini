@@ -68,7 +68,13 @@ idf.py -B build-wifi -DJETKVM_BOARD_VARIANT=wifi build
 idf.py -B build-wifi -p /dev/ttyACM0 flash monitor
 ```
 
-Once it boots, open the address shown on the device's display in a browser.
+For the headless Waveshare [ESP32-P4-NANO-WIFI6-DB](docs/esp32-p4-nano-wifi6-db/README.md), build with:
+
+```sh
+idf.py -B build-waveshare -DJETKVM_BOARD_VARIANT=waveshare_nano_wifi6_db build
+```
+
+On the Mini, open the address shown on the display. On the Waveshare board, connect Ethernet and read the address after `ETH Got IP` on the Type-C UART console.
 
 ## Tests
 

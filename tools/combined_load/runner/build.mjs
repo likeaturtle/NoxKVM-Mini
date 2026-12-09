@@ -11,6 +11,12 @@ const CACHE_LIMIT = '150GB';
 const MAX_DIFF_BYTES = 64 * 1024 * 1024;
 const VERSION_HASH_SPACE = 36n ** 5n;
 
+export const BOARDS = {
+  'jetkvm-mini-ethernet': 'ethernet',
+  'jetkvm-mini-wireless': 'wifi',
+  'waveshare-p4-nano-wifi6-db': 'waveshare_nano_wifi6_db',
+};
+
 export const FIRMWARE_INPUTS = [
   'Dockerfile',
   '.dockerignore',
@@ -39,8 +45,8 @@ export function readBench(file) {
 }
 
 export function benchBuildArguments(bench, plainCloud, usbDebugging = true) {
-  const board = { 'jetkvm-mini-ethernet': 'ethernet', 'jetkvm-mini-wireless': 'wifi' }[bench.JETKVM_SKU];
-  if (!board) throw new Error(`JETKVM_SKU "${bench.JETKVM_SKU}" is not jetkvm-mini-ethernet or jetkvm-mini-wireless`);
+  const board = BOARDS[bench.JETKVM_SKU];
+  if (!board) throw new Error(`JETKVM_SKU "${bench.JETKVM_SKU}" must be one of ${Object.keys(BOARDS).join(', ')}`);
   const keys = bench.JETKVM_MOCK_CLOUD_JWKS_URL ?? '';
   return {
     BOARD: board,

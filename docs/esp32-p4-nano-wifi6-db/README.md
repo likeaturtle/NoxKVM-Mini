@@ -1,0 +1,61 @@
+# 微雪 ESP32-P4-NANO-WIFI6-DB 移植方案
+
+首版目标是在浏览器中通过局域网查看被控电脑的 HDMI 画面、操作 USB 键鼠，并从 TF 卡挂载启动镜像。硬件组合为微雪 ESP32-P4-NANO-WIFI6-DB、所附原理图对应的 TC358743XBG 桥接板、15 针 CSI 排线和一根复位线。首版采用有线网络和无本地屏启动，后续再适配板载 C5 无线和可选 DSI 屏。
+
+**当前实现支持有线无屏启动。** 板型为 `waveshare_nano_wifi6_db`，固件 SKU 为 `waveshare-p4-nano-wifi6-db`。启动时运行 IP101 以太网、DHCP 和 Web 服务，跳过本地屏、按键、TF 卡和 HDMI 采集初始化。USB 键鼠和音频的被控机端行为留待下一阶段验证。桥板排线、I²C 电平和视频性能仍待实测。
+
+按[项目构建说明](../../README.md#build-and-flash)准备 ESP-IDF 6.0.2 并构建 Web UI，然后在项目根目录执行：
+
+```sh
+idf.py -B build-waveshare -DJETKVM_BOARD_VARIANT=waveshare_nano_wifi6_db build
+```
+
+已用 ESP-IDF 6.0.2 完成编译并校验微雪固件镜像。该配置使用 QIO Flash、200 MHz PSRAM 和 WARN 级引导日志。当前应用镜像约 3.94 MiB，在 6 MiB OTA 槽内余 34%。首次整片烧录使用 `build-waveshare/jetkvm-mini-full.bin`，起始地址为 `0x0`。镜像校验与主机启动路径测试已通过。
+
+**实板验证。** 固件 `0.5.0-p4.1` 已在 ESP32-P4 v3.2、16 MB Flash、32 MB PSRAM 的微雪板上启动。串口报告有线无屏模式，启动约 4.7 秒后通过 DHCP 取得 IPv4 地址，浏览器成功加载 JetKVM 首次设置页面（`/welcome`）。启动时出现一次虚拟介质状态读取失败。首次设置后的持久化和网线拔插重连仍待验证。
+
+实板验收使用网线和 Type-C 串口，拔下屏幕、TF 卡、采集桥与目标 USB。用 `idf.py -B build-waveshare -p <串口> flash monitor` 写入后，核对串口板型日志和 `ETH Got IP` 地址。在同一局域网从浏览器打开该 IP，完成网页首次设置并重启，确认设置保留；拔插网线后再验证网页可达。
+
+## 硬件连接
+
+被控电脑的 HDMI 输出接桥接板的 HDMI 输入。桥板选用标有 **15PIN** 的 CSI 接口，与微雪 **J3（CAM）** 按下表同号相连。首次断电装配时，用万用表确认两端 1 脚相通、15 脚相通，并核对 15 脚对地无短路。排线露铜面的朝向由实际连接器决定。[桥接板原理图（用户提供，V1.0）](tc358743-schematic.png) · [微雪原理图（第 3 页）](https://github.com/waveshareteam/ESP32-P4-NANO-WIFI6-DB/blob/main/hardware/schematics/ESP32-P4-NANO-WIFI6-DB.pdf)
+
+| J3 和桥板 15PIN 的针号 | 信号 | 用途 |
+| --- | --- | --- |
+| 1、4、7、10 | GND | 公共地 |
+| 2、3 | CSI D0−、D0+ | 第一条数据通道 |
+| 5、6 | CSI D1−、D1+ | 第二条数据通道 |
+| 8、9 | CSI CLK−、CLK+ | 差分时钟 |
+| 11 | CSI_IO0 ↔ CAM_GPIO | 微雪端经电阻上拉，桥板端经 R4 接低有效 RESETN |
+| 12 | 桥板 NC | 留空 |
+| 13、14 | SCL、SDA | 分别接 P4 GPIO8、GPIO7，与板载外设共享 I²C |
+| 15 | 3.3 V | 为桥板和板载 27 MHz 振荡器 X1 供电 |
+
+- **硬件复位。** 从微雪排针 GPIO32 单独引线到桥板 `CAM_GPIO`；按图，桥板 22PIN 的 6 脚也连接此网，可在断电时确认实际焊点。GPIO32 以开漏方式拉低复位、释放后由上拉电阻拉高。只接 15 针排线时，P4 无法主动拉低复位脚。桥板 H2 的 1 脚为 INT，现驱动仅读取它作诊断，首版按可选输入处理。
+- **控制总线。** 微雪端 SCL/SDA 各经 2.2 kΩ 上拉到 3.3 V，桥板 R8/R13 各经 4.7 kΩ 接标为 `1V8` 的分压节点。首次上电先测两线空闲电压，并与 P4 和桥芯片两端的输入门限核对。图中桥片 VDDIO2 为 3.3 V，按其规格，高电平至少为 2.31 V。随后以 100 kHz、7 位地址 `0x0F` 连续读取芯片 ID，分别记录冷启动和硬复位后的结果。[东芝数据手册，第 10、18 页](https://toshiba-semicon-storage.com/info/TC358743XBG_datasheet_en_20260511.pdf?did=35655&prodName=TC358743XBG)
+- **USB 与供电。** 微雪 Type-C 用于供电、下载和 UART 日志；连接被控电脑的 HID、虚拟介质和 USB 音频走 J2 Type-A 的高速 OTG 数据线。J2 的 VBUS 接板上 5 V 输出。两端联机前，应在台架确认设备侧转接线的 VBUS 隔离或电源切换方式，避免被控电脑与开发板的两路 5 V 直接并联。微雪 `11_usb_extend_screen` 可用于核对高速设备模式。[微雪接口说明](https://docs.waveshare.net/ESP32-P4-NANO-WIFI6-DB/) · [项目 USB 设备实现](../../components/jetkvm_usb_hid/README.md)
+
+## 固件改动
+
+| 模块 | 微雪板型的实现要点 |
+| --- | --- |
+| 板型与启动 | 采用独立 `JETKVM_BOARD_VARIANT=waveshare_nano_wifi6_db`、配置文件、构建目录和固件 SKU。沿用项目 ESP-IDF 6.0.2、依赖锁和补丁。把网络选择与 TF 槽位、显示、按键、桥复位等板级能力分别配置。原有线和无线板型各自构建回归。首版用 UART 报告 IP 和恢复出厂状态，缺屏、缺桥或缺卡时仍可访问网页。检查启动早期的视频缓冲预留是否会先于网络导致启动失败。[构建入口](../../CMakeLists.txt) · [板级定义](../../components/jetkvm_board_config/include/jetkvm_board_config.h) · [启动流程](../../main/main.c) |
+| 内存与分区 | 官方 Wiki 标注 32 MB PSRAM，附件硬件参考写 16 MB；微雪网络例程使用 200 MHz，项目默认 250 MHz。先用板卡自检读出 P4 修订、Flash 和 PSRAM 容量，按实板验证的频率启动。检查现有 16 MB Flash 分区和每个 6 MiB OTA 槽的镜像余量，再按视频启动前后最大连续 PSRAM 块评估缓冲预算。[项目配置](../../sdkconfig.defaults) · [分区表](../../partitions.csv) |
+| 有线网络 | 复用 IP101 驱动。微雪 PHY 地址为 1，RESET 为 GPIO51，MDC/MDIO 为 GPIO31/52，GPIO50 接外部 50 MHz RMII 参考时钟。按微雪例程核对 RMII 引脚，实测 DHCP、网页首次设置和拔线重连。[网络初始化](../../components/jetkvm_board_network/jetkvm_board_network.c) |
+| TF 与虚拟介质 | 使用 SDMMC slot 0、4 位总线，CLK/CMD 为 GPIO43/44，D0–D3 为 GPIO39–42，GPIO45 低有效供电，I/O 供电用 LDO4。现项目将 GPIO45 用作卡检测、GPIO46 用作电源控制；微雪 BSP 配置为无独立卡检测。需同时适配挂载、缺卡检测与重新探测，并覆盖启动时和运行时换卡的行为。[TF 实现](../../components/jetkvm_virtual_media/jetkvm_virtual_media.c) · [槽位选择](../../components/jetkvm_virtual_media/CMakeLists.txt) |
+| HDMI 与音频 | 共享 GPIO7/8 的 I²C 总线，由一个组件管理总线生命周期。将复位和可选 INT 按板型配置。桥板 X1 自带 27 MHz 时钟，可沿用现有 PLL 参数；P4 的 LDO3 仍需为本机 MIPI D-PHY 供电。复用 EDID、HPD、双通道 CSI、H.264 和 WebRTC，按 P4 修订核对色序。项目现有音频通道是 USB Audio，可独立验收，无需接桥板 H1 或板载 ES8311。[桥驱动](../../components/jetkvm_hdmi_bridge/jetkvm_hdmi_bridge.c) · [视频链路](../../components/jetkvm_video/README.md) · [音频链路](../../components/jetkvm_audio/README.md) |
+| 后续无线与本地屏 | C5 使用 SDIO slot 1，CLK/CMD 为 GPIO18/19，D0–D3 为 GPIO14–17，EN 为 GPIO54。先核对出厂从机固件与项目 ESP-Hosted 2.12.3 的兼容性。原 Wi-Fi 板启动时可重刷 C5，且用 GPIO7 控制其 BOOT；微雪 GPIO7 已作 SDA，新板初期应停用这条自动刷写路径。无线配网要覆盖无屏使用。DSI 屏按实物面板适配驱动、背光与 GT911 触摸；原 SPI 屏及 SW2/SW3 的 GPIO 初始化在首版关闭。[C5 固件机制](../../components/jetkvm_c5_wifi/firmware/README.md) · [原板屏幕](../../components/jetkvm_screen/README.md) |
+
+## 实施顺序与验收
+
+| 阶段 | 台架操作 | 通过条件 |
+| --- | --- | --- |
+| 1. 建立基线 | 用微雪 `00_board_check` 记录硬件修订与内存，用 `04_ethernetbasic` 验证网口。确定 USB 转接接法和排线方向。 | 保存可重复的上电、串口下载和 DHCP 记录，并明确本机可用内存。 |
+| 2. 有线无屏启动 | 增加微雪板型，断开采集桥、屏和 TF 卡，冷启动并从浏览器完成初始化。 | 能取得 IP、访问网页、重启后保留设置；两种原板型均可构建。 |
+| 3. 键鼠与虚拟介质 | 先以 `02_sdmmc` 核对卡槽，再用项目固件验证 USB 枚举、键鼠及镜像。 | BIOS/UEFI 可用键盘，系统内鼠标可用；有卡可挂载并从已知可启动镜像引导，无卡可正常启动服务；USB 重连和重新插卡后能恢复。 |
+| 4. HDMI 端到端 | 按接线表复核供电和复位，用 `01_i2c_tools` 或驱动读取 ID，依次验证 EDID、HPD、HDMI 锁定、CSI 出帧和浏览器解码。 | 先在 720p30 下取得色序正确的画面并同时操作键鼠；拔插 HDMI、重启被控机后画面可恢复。再分别记录 1080p30、720p60 的实际帧率、丢帧、内存余量和持续运行结果。 |
+| 5. 扩展与发布 | 首版通过后，分别适配 C5 和选配屏幕，最后验证微雪专用升级镜像。 | Wi-Fi 可无屏配网、重连，并与 slot 0 的 TF 卡并发工作；接屏时检查面板、背光、触摸和视频缓冲余量；发布时核对板型 SKU 与 OTA 镜像匹配。 |
+
+按仓库规则，每个 PR 只处理一项改动。常规改动跑定向 integration / e2e；涉及内存或系统资源时加跑 `tools/combined_load/run.sh <bench>` 短测；发布、OTA 或泄漏风险改动跑 `tools/combined_load/run.sh <bench> --list=full` 及全量 integration / e2e。涉及 UI 的 PR 在描述中附上受影响状态的截图。[仓库规则](../../AGENTS.md) · [台架测试说明](../testing.md)
+
+微雪例程编号以其开发板资料包为准。随包的硬件参考、BSP 和各外设例程可用来复核接线及配置。[硬件参考](https://github.com/waveshareteam/ESP32-P4-NANO-WIFI6-DB/blob/main/docs/zh_CN/hw-reference/user-guide.md) · [ESP-IDF 例程](https://github.com/waveshareteam/ESP32-P4-NANO-WIFI6-DB/tree/main/examples/esp_idf)

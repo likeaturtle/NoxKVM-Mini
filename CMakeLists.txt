@@ -8,11 +8,11 @@ cmake_minimum_required(VERSION 3.16)
 set(IDF_TARGET "esp32p4" CACHE STRING "ESP-IDF target chip" FORCE)
 
 set(JETKVM_BOARD_VARIANT "ethernet" CACHE STRING
-    "JetKVM hardware variant (ethernet or wifi)")
-set_property(CACHE JETKVM_BOARD_VARIANT PROPERTY STRINGS ethernet wifi)
-if(NOT JETKVM_BOARD_VARIANT MATCHES "^(ethernet|wifi)$")
+    "JetKVM hardware variant")
+set_property(CACHE JETKVM_BOARD_VARIANT PROPERTY STRINGS ethernet wifi waveshare_nano_wifi6_db)
+if(NOT JETKVM_BOARD_VARIANT MATCHES "^(ethernet|wifi|waveshare_nano_wifi6_db)$")
     message(FATAL_ERROR
-        "JETKVM_BOARD_VARIANT must be ethernet or wifi, got: "
+        "JETKVM_BOARD_VARIANT must be ethernet, wifi or waveshare_nano_wifi6_db, got: "
         "${JETKVM_BOARD_VARIANT}")
 endif()
 

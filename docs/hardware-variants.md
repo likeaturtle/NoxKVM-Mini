@@ -1,6 +1,6 @@
 # Hardware variants
 
-The board variant is chosen at configure time with `-DJETKVM_BOARD_VARIANT=ethernet` (default) or `wifi`. Use a separate build directory for each.
+The board variant is chosen at configure time with `-DJETKVM_BOARD_VARIANT=ethernet` (default) for the wired Mini, `wifi` for the wireless Mini, or `waveshare_nano_wifi6_db` for the headless [Waveshare development board](esp32-p4-nano-wifi6-db/README.md). Use a separate build directory for each.
 
 ## Pins
 

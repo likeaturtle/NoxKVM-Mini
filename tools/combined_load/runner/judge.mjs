@@ -720,7 +720,7 @@ export function validateKnown(known, variables, criteria = null) {
 
 export const EXIT = { pass: 0, fail: 1, undecided: 1, 'known faults': 3, 'walk again': 4 };
 
-export const BOARDS = { 'jetkvm-mini-ethernet': 'ethernet', 'jetkvm-mini-wireless': 'wifi' };
+export { BOARDS } from './build.mjs';
 
 const isSample = row => 'device' in row;
 
