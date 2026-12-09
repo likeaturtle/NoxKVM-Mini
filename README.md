@@ -11,6 +11,7 @@ Firmware for the JetKVM Mini, a KVM-over-IP device built on the ESP32-P4.
 [Docs](https://jetkvm.com/docs/devices/jetkvm-mini) &bull;
 [Hardware](#hardware) &bull;
 [Build](#build-and-flash) &bull;
+[微雪板烧录指南](#waveshare-flash) &bull;
 [Testing](docs/testing.md) &bull;
 [Security](SECURITY.md)
 
@@ -68,13 +69,32 @@ idf.py -B build-wifi -DJETKVM_BOARD_VARIANT=wifi build
 idf.py -B build-wifi -p /dev/ttyACM0 flash monitor
 ```
 
-For the headless Waveshare [ESP32-P4-NANO-WIFI6-DB](docs/esp32-p4-nano-wifi6-db/README.md), build with:
+On the original Mini, open the address shown on the display.
+
+<a id="waveshare-flash"></a>
+
+### 微雪 ESP32-P4-NANO-WIFI6-DB 烧录指南
+
+微雪板同样使用 ESP-IDF 6.0.2 和 Node.js 22。从源码构建时，先按本节开头的命令构建 Web UI，再回到项目根目录。
+
+| 版本 | 构建目录 |
+| --- | --- |
+| 有线版 | `build-waveshare-ethernet` |
+| 无线版 | `build-waveshare-wifi` |
+
+用支持数据传输的 USB 线连接开发板的 Type-C 口。选择对应版本执行下面的构建和烧录命令，将 `/dev/cu.usbmodemXXXX` 替换为实际串口。已有对应构建产物时，可直接运行该版本的第二条命令。
 
 ```sh
-idf.py -B build-waveshare -DJETKVM_BOARD_VARIANT=waveshare_nano_wifi6_db build
+# 有线版
+idf.py -B build-waveshare-ethernet -DJETKVM_BOARD_VARIANT=waveshare_ethernet build
+idf.py -B build-waveshare-ethernet -p /dev/cu.usbmodemXXXX flash monitor
+
+# 无线版
+idf.py -B build-waveshare-wifi -DJETKVM_BOARD_VARIANT=waveshare_wifi build
+idf.py -B build-waveshare-wifi -p /dev/cu.usbmodemXXXX flash monitor
 ```
 
-On the Mini, open the address shown on the display. On the Waveshare board, connect Ethernet and read the address after `ETH Got IP` on the Type-C UART console.
+**查看有线版 IP。** 将网线接入启用了 DHCP 的网络，在串口日志中找到 `ETH Got IP:` 后的设备 IP，然后在同一局域网的浏览器中打开该地址。
 
 ## Tests
 

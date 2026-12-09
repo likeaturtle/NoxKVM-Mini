@@ -1068,7 +1068,8 @@ void app_main(void)
     return;
 #endif
 #if JETKVM_BOARD_WAVESHARE_NANO
-    ESP_LOGI(TAG, "Board variant: Waveshare ESP32-P4-NANO-WIFI6-DB (Ethernet, headless)");
+    ESP_LOGI(TAG, "Board variant: Waveshare ESP32-P4-NANO-WIFI6-DB (%s, headless)",
+             JETKVM_BOARD_WIFI ? "Wi-Fi" : "Ethernet");
 #elif JETKVM_BOARD_WIFI
     ESP_LOGI(TAG, "Board variant: wifi (FPC2 screen + ESP32-C5 SDIO)");
 #else
@@ -1130,8 +1131,10 @@ void app_main(void)
         ESP_LOGE(TAG, "ESP32-C5 Wi-Fi startup failed: %s", esp_err_to_name(ret));
     } else {
         ESP_LOGI(TAG, "ESP32-C5 Wi-Fi startup passed");
-        jetkvm_screen_set_wifi_setup_handler(wifi_setup_from_display);
-        jetkvm_screen_set_wifi_access_point_handler(wifi_access_point_from_display);
+        if (JETKVM_BOARD_HAS_LOCAL_SCREEN) {
+            jetkvm_screen_set_wifi_setup_handler(wifi_setup_from_display);
+            jetkvm_screen_set_wifi_access_point_handler(wifi_access_point_from_display);
+        }
     }
 #endif
 

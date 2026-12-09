@@ -122,10 +122,11 @@ elif name=='idf.py':
     (build/'project_description.json').write_text(json.dumps({'project_version':version,
         'config_file':str(config_file),'config_defaults':';'.join(map(str,defaults))}))
     if 'build' in args:
-        sku={'ethernet':'jetkvm-mini-ethernet','wifi':'jetkvm-mini-wireless'}[variant]
+        sku={'ethernet':'jetkvm-mini-ethernet','wifi':'jetkvm-mini-wireless',
+             'waveshare_ethernet':'waveshare-p4-nano-wifi6-db-ethernet','waveshare_wifi':'waveshare-p4-nano-wifi6-db-wireless'}[variant]
         head=bytearray(b'\xff'*352)
         struct.pack_into('<I',head,32,0xABCD5432);head[48:80]=version.encode().ljust(32,b'\0')
-        struct.pack_into('<I',head,288,0x4B534B4A);head[292:324]=sku.encode().ljust(32,b'\0')
+        struct.pack_into('<I',head,288,0x4B534B4A);head[292:332]=sku.encode().ljust(40,b'\0')
         ca=b'JetKVM Mini e2e mock cloud test CA' if config.get('MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE') else b''
         ca+=b'\n'+fingerprint('include/jetkvm_ota_signature.h','JETKVM_OTA_RELEASE_KEY_FINGERPRINT')
         if mock: ca+=b'\n'+fingerprint('jetkvm_ota_test_key.h','JETKVM_OTA_TEST_RELEASE_KEY_FINGERPRINT')
@@ -206,6 +207,13 @@ class ReleaseBuildTests(unittest.TestCase):
         result = self.release()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.staged(), clean)
+
+    def test_include_waveshare_stages_both_network_variants(self):
+        result = self.release('--include-waveshare')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for sku in ('waveshare-p4-nano-wifi6-db-ethernet', 'waveshare-p4-nano-wifi6-db-wireless'):
+            image = self.root / 'build-release-stage' / VERSION / 'skus' / sku / 'jetkvm-mini.bin'
+            self.assertEqual(mini_image.image_sku(mini_image.read_head(image)), sku)
 
     def test_a_configuration_file_left_in_a_release_build_directory_is_not_used(self):
         self.idf('build-release-ethernet', 'ethernet', '-DSDKCONFIG=build-release-ethernet/sdkconfig',
@@ -743,7 +751,8 @@ class ReleaseConfigTests(unittest.TestCase):
             'JETKVM_VIRTUAL_MEDIA_HTTP_DIAGNOSTIC_DISCARD': False,
             'JETKVM_USB_DEBUGGING_DEFAULT_ON': False,
             'JETKVM_MEMORY_OWNERS': False, **(config or {})}))
-        return release_config.differences(REPOSITORY, self.build, 'wifi', ['ethernet', 'wifi'])
+        return release_config.differences(REPOSITORY, self.build, 'wifi',
+                                          ['ethernet', 'wifi', 'waveshare_ethernet', 'waveshare_wifi'])
 
     def test_a_release_configuration_has_no_differences(self):
         self.assertEqual(self.differences(), [])
@@ -818,7 +827,8 @@ class ReleaseConfigTests(unittest.TestCase):
     def test_a_directory_without_a_configuration_is_refused(self):
         self.differences()
         (self.build / 'config/sdkconfig.json').unlink()
-        reasons = release_config.differences(REPOSITORY, self.build, 'wifi', ['ethernet', 'wifi'])
+        reasons = release_config.differences(REPOSITORY, self.build, 'wifi',
+                                          ['ethernet', 'wifi', 'waveshare_ethernet', 'waveshare_wifi'])
         self.assertEqual(len(reasons), 1)
         self.assertIn(f'cannot read the configuration of {self.build}', reasons[0])
 

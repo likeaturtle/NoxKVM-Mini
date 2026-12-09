@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, promisify } from 'node:util';
-import { benchFile, readBench } from '../../combined_load/runner/build.mjs';
+import { benchFile, isWifiSku, readBench } from '../../combined_load/runner/build.mjs';
 import { quote } from '../../combined_load/runner/hosts.mjs';
 import { SSH_OPTIONS } from '../../combined_load/runner/switches.mjs';
 import { sender } from './approval.mjs';
@@ -54,7 +54,7 @@ export async function storedSettings(mini) {
 // this bench, or null).
 export function eraseBench() {
   const bench = readBench(benchFile(root, process.env.INTEGRATION_BENCH));
-  const wifi = bench.JETKVM_SKU === 'jetkvm-mini-wireless';
+  const wifi = isWifiSku(bench.JETKVM_SKU);
   const skip = wifi && !(bench.JETKVM_WIFI_SSID && bench.JETKVM_REMOTE_HOST)
     ? 'the erase removes the Mini\'s Wi-Fi network: the bench file needs JETKVM_WIFI_SSID and a host that sends it over BLE'
     : null;

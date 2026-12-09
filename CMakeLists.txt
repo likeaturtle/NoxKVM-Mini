@@ -9,12 +9,23 @@ set(IDF_TARGET "esp32p4" CACHE STRING "ESP-IDF target chip" FORCE)
 
 set(JETKVM_BOARD_VARIANT "ethernet" CACHE STRING
     "JetKVM hardware variant")
-set_property(CACHE JETKVM_BOARD_VARIANT PROPERTY STRINGS ethernet wifi waveshare_nano_wifi6_db)
-if(NOT JETKVM_BOARD_VARIANT MATCHES "^(ethernet|wifi|waveshare_nano_wifi6_db)$")
+if(JETKVM_BOARD_VARIANT STREQUAL "waveshare_nano_wifi6_db")
+    set(JETKVM_BOARD_VARIANT "waveshare_ethernet" CACHE STRING "JetKVM hardware variant" FORCE)
+endif()
+set_property(CACHE JETKVM_BOARD_VARIANT PROPERTY STRINGS ethernet wifi waveshare_ethernet waveshare_wifi)
+if(NOT JETKVM_BOARD_VARIANT MATCHES "^(ethernet|wifi|waveshare_ethernet|waveshare_wifi)$")
     message(FATAL_ERROR
-        "JETKVM_BOARD_VARIANT must be ethernet, wifi or waveshare_nano_wifi6_db, got: "
+        "JETKVM_BOARD_VARIANT must be ethernet, wifi, waveshare_ethernet or waveshare_wifi, got: "
         "${JETKVM_BOARD_VARIANT}")
 endif()
+
+if(JETKVM_BOARD_VARIANT MATCHES "^waveshare_" AND NOT SDKCONFIG)
+    set(SDKCONFIG "${CMAKE_BINARY_DIR}/sdkconfig" CACHE FILEPATH "Board configuration")
+endif()
+if(DEFINED JETKVM_CONFIGURED_VARIANT AND NOT JETKVM_CONFIGURED_VARIANT STREQUAL JETKVM_BOARD_VARIANT)
+    message(FATAL_ERROR "This build directory was configured for ${JETKVM_CONFIGURED_VARIANT}. Use a separate build directory for ${JETKVM_BOARD_VARIANT}.")
+endif()
+set(JETKVM_CONFIGURED_VARIANT "${JETKVM_BOARD_VARIANT}" CACHE INTERNAL "Board selected for this build directory")
 
 # Keep hardware-specific Kconfig choices outside the common sdkconfig. A fresh
 # build directory is required when switching variants because sdkconfig is a

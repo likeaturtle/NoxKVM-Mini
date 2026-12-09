@@ -38,13 +38,19 @@ ui_dir="$repo_root/frontend/jetkvm-ui"
 
 # Board variant (the CMake JETKVM_BOARD_VARIANT value) to the SKU its image
 # carries; jetkvm_board_config.h is the source of these strings.
-declare -A skus=([ethernet]=jetkvm-mini-ethernet [wifi]=jetkvm-mini-wireless)
+declare -A skus=(
+    [ethernet]=jetkvm-mini-ethernet
+    [wifi]=jetkvm-mini-wireless
+    [waveshare_ethernet]=waveshare-p4-nano-wifi6-db-ethernet
+    [waveshare_wifi]=waveshare-p4-nano-wifi6-db-wireless
+)
+variants=(ethernet wifi)
 artifacts=(jetkvm-mini.bin jetkvm-mini-full.bin)
 
 usage() {
     cat <<EOF
 usage: $0 --version <semver> [--signing-key <fingerprint>] [--dev] [--dry-run]
-       [--skip-build] [--skip-ui-build] [--release-branch <name>]
+       [--skip-build] [--skip-ui-build] [--include-waveshare] [--release-branch <name>]
 
   --version <semver>  Release version, 0.5.1 or 0.5.1-dev202609191200. Becomes
                       PROJECT_VER, the version devices report and compare.
@@ -56,6 +62,7 @@ usage: $0 --version <semver> [--signing-key <fingerprint>] [--dev] [--dry-run]
                       version needs it; a prerelease is not signed.
   --dry-run           Check, build, verify, sign and stage; print the upload;
                       do not upload. R2 is still read when rclone is installed.
+  --include-waveshare Also package the Waveshare Ethernet and Wi-Fi SKUs.
   --skip-build        Reuse build-release-<variant>/ from a previous run;
                       refused when a source file is newer than its image,
                       its images are not the ones that run recorded, or its
@@ -90,6 +97,9 @@ while [[ $# -gt 0 ]]; do
         --signing-key) SIGNING_KEY_FPR="${2:-}"; shift 2 ;;
         --dev) dev=true; shift ;;
         --dry-run) dry_run=true; shift ;;
+        --include-waveshare)
+            variants=("${!skus[@]}")
+            shift ;;
         --skip-build) skip_build=true; skip_ui_build=true; shift ;;
         --skip-ui-build) skip_ui_build=true; shift ;;
         --release-branch)
@@ -346,7 +356,7 @@ idf_build() {
 clean_release_tree() {
     echo ">> removing managed_components/ and build-release-<variant>/"
     local dirs=("$repo_root/managed_components") variant
-    for variant in "${!skus[@]}"; do
+    for variant in "${variants[@]}"; do
         dirs+=("$repo_root/build-release-$variant")
     done
     docker run --rm "${mounts[@]}" "$idf_image" rm -rf "${dirs[@]}"
@@ -470,7 +480,7 @@ app_slot_size=$((app_slot_size))
 stage_root="$repo_root/build-release-stage/$version"
 rm -rf "$stage_root"
 
-for variant in "${!skus[@]}"; do
+for variant in "${variants[@]}"; do
     sku="${skus[$variant]}"
     build_dir="$repo_root/build-release-$variant"
     if [[ "$skip_build" == true ]]; then
@@ -524,7 +534,7 @@ done
 # The signatures come after every image check, so that no rejected image is
 # signed. Each one is verified against the release key when it is made.
 if [[ "$prerelease" != true ]]; then
-    for variant in "${!skus[@]}"; do
+    for variant in "${variants[@]}"; do
         for artifact in "${artifacts[@]}"; do
             sign_file "$stage_root/skus/${skus[$variant]}/$artifact"
         done
@@ -552,7 +562,7 @@ echo ">> building the cloud UI at /v/$cloud_version/"
 github_stage="$repo_root/build-release-stage/github/$version"
 rm -rf "$github_stage"
 mkdir -p "$github_stage"
-for variant in "${!skus[@]}"; do
+for variant in "${variants[@]}"; do
     sku="${skus[$variant]}"
     for artifact in "${artifacts[@]}"; do
         # jetkvm-mini.bin and jetkvm-mini-full.bin become <sku>-<version>.bin
@@ -603,7 +613,7 @@ echo "uploaded $cloud_app_path/$cloud_version/"
 # Signatures go first and images only once every signature is in the bucket,
 # so a partial upload never leaves an unsigned stable image.
 if [[ "$prerelease" != true ]]; then
-    for variant in "${!skus[@]}"; do
+    for variant in "${variants[@]}"; do
         for artifact in "${artifacts[@]}"; do
             verify_release_signature "$stage_root/skus/${skus[$variant]}/$artifact.sig" \
                 "$stage_root/skus/${skus[$variant]}/$artifact"

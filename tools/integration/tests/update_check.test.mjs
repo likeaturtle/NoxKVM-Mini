@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import http from 'node:http';
 import { test } from 'node:test';
+import { BOARDS } from '../../combined_load/runner/build.mjs';
 import { addressTowards } from '../../combined_load/runner/switches.mjs';
 import { firstFrame } from '../../combined_load/runner/takeover.mjs';
 import { connect, until } from '../lib/mini.mjs';
 
 const PRODUCTION = 'https://api.jetkvm.com';
-const SKUS = ['jetkvm-mini-ethernet', 'jetkvm-mini-wireless'];
 const STABLE = '98.0.0';
 const PRERELEASE = '99.0.0-dev202610130000';
 
@@ -68,7 +68,7 @@ test('the release request names the Mini, its board and its channel, and the Min
     assert.ok(server.asked.length > before, 'the Mini asked its update server');
     const { query, body } = server.asked.at(-1);
     assert.match(query.deviceId, /^[0-9a-f]{12}$/);
-    assert.ok(SKUS.includes(query.sku), `sku=${query.sku}`);
+    assert.ok(Object.hasOwn(BOARDS, query.sku), `sku=${query.sku}`);
     assert.equal(query.prerelease, String(devChannel));
     assert.equal(body.systemVersion, version, 'the server answered with the release of the channel');
     assert.equal(status.remote?.systemVersion, version);
@@ -107,7 +107,7 @@ async function productionRelease(sku) {
 // The board that an image is built for: jetkvm_ota_image_desc_t at offset
 // 288 of the image, "JKSK" and then the SKU (tools/mini_image.py).
 const builtFor = image => (image.subarray(288, 292).toString('latin1') === 'JKSK'
-  ? image.subarray(292, 324).toString('utf8').replace(/\0.*$/s, '') : null);
+  ? image.subarray(292, 332).toString('utf8').replace(/\0.*$/s, '') : null);
 
 test('an image that is built for the other board is refused', { timeout: 420_000 }, async t => {
   const offer = { version: null, image: Buffer.alloc(0), sha256: '' };
@@ -116,8 +116,8 @@ test('an image that is built for the other board is refused', { timeout: 420_000
     : { status: 404, body: { name: 'NotFoundError', message: 'Release not found' } }),
   { get '/other-board.bin'() { return offer.image; } });
   const { sku } = await (await fetch(new URL('/device/status', mini.url), { signal: AbortSignal.timeout(10_000) })).json();
-  assert.ok(SKUS.includes(sku), `sku ${sku}`);
-  const other = SKUS.find(one => one !== sku);
+  assert.ok(Object.hasOwn(BOARDS, sku), `sku ${sku}`);
+  const other = sku === 'jetkvm-mini-ethernet' ? 'jetkvm-mini-wireless' : 'jetkvm-mini-ethernet';
   Object.assign(offer, await productionRelease(other));
   offer.sha256 = createHash('sha256').update(offer.image).digest('hex');
   assert.equal(builtFor(offer.image), other, 'the production image of the other board names that board');

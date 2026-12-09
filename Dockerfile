@@ -4,7 +4,7 @@
 # tools/combined_load/runner/build.mjs, which tools/combined_load/run.sh and
 # tools/e2e/run.sh call.
 #
-#   docker buildx build --build-arg VERSION=<PROJECT_VER> --build-arg BOARD=<ethernet|wifi|waveshare_nano_wifi6_db> \
+#   docker buildx build --build-arg VERSION=<PROJECT_VER> --build-arg BOARD=<ethernet|wifi|waveshare_ethernet|waveshare_wifi> \
 #       [--build-arg MOCK_CLOUD_JWKS_URL=<url>] [--build-arg WIFI_SETUP_LOG_CODE=1] \
 #       [--build-arg USB_DEBUGGING=1] [--build-arg MEMORY_OWNERS=1] \
 #       [--build-arg VIDEO_TUNING=1] --output type=local,dest=<dir> .

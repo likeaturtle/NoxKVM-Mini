@@ -1,6 +1,15 @@
 # Hardware variants
 
-The board variant is chosen at configure time with `-DJETKVM_BOARD_VARIANT=ethernet` (default) for the wired Mini, `wifi` for the wireless Mini, or `waveshare_nano_wifi6_db` for the headless [Waveshare development board](esp32-p4-nano-wifi6-db/README.md). Use a separate build directory for each.
+Select a board at configure time with `-DJETKVM_BOARD_VARIANT=<variant>`. Each application image carries its own SKU for update checks.
+
+| Hardware and network | Variant | Build directory | Firmware SKU |
+| --- | --- | --- | --- |
+| Mini Ethernet (default) | `ethernet` | `build-ethernet` | `jetkvm-mini-ethernet` |
+| Mini Wi-Fi | `wifi` | `build-wifi` | `jetkvm-mini-wireless` |
+| Waveshare Ethernet | `waveshare_ethernet` | `build-waveshare-ethernet` | `waveshare-p4-nano-wifi6-db-ethernet` |
+| Waveshare Wi-Fi | `waveshare_wifi` | `build-waveshare-wifi` | `waveshare-p4-nano-wifi6-db-wireless` |
+
+The previous `waveshare_nano_wifi6_db` option selects Waveshare Ethernet and builds the current Ethernet SKU. Devices running the previous SKU require a one-time serial flash to switch to this image. Both Waveshare variants are headless. The pin table below describes the original Mini boards. See the [Waveshare port](esp32-p4-nano-wifi6-db/README.md) for its wiring and hardware verification status.
 
 ## Pins
 

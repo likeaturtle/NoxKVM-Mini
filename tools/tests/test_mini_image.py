@@ -17,7 +17,7 @@ def synthetic_image(version: bytes | None, sku: bytes | None, marker: bool = Tru
     if sku is not None:
         if marker:
             struct.pack_into("<I", head, mini_image.IMAGE_DESC_OFFSET, mini_image.IMAGE_DESC_MAGIC)
-        head[mini_image.SKU_OFFSET : mini_image.SKU_OFFSET + 32] = sku.ljust(32, b"\0")
+        head[mini_image.SKU_OFFSET : mini_image.SKU_OFFSET + mini_image.SKU_CAPACITY] = sku.ljust(mini_image.SKU_CAPACITY, b"\0")
     return bytes(head)
 
 
@@ -26,6 +26,17 @@ class MiniImageTest(unittest.TestCase):
         head = synthetic_image(b"0.5.0-p4.2", b"jetkvm-mini-wireless")
         self.assertEqual(mini_image.app_version(head), "0.5.0-p4.2")
         self.assertEqual(mini_image.image_sku(head), "jetkvm-mini-wireless")
+
+    def test_reads_full_waveshare_skus(self):
+        for network in ("ethernet", "wireless"):
+            sku = f"waveshare-p4-nano-wifi6-db-{network}"
+            head = synthetic_image(b"0.5.0-p4.2", sku.encode())
+            self.assertEqual(len(head), mini_image.HEAD_BYTES)
+            self.assertEqual(mini_image.image_sku(head), sku)
+
+    def test_unterminated_sku_is_absent(self):
+        head = synthetic_image(None, b"x" * mini_image.SKU_CAPACITY)
+        self.assertEqual(mini_image.image_sku(head), "")
 
     def test_offsets_match_the_firmware_layout(self):
         # 24-byte image header, 8-byte segment header, 256-byte esp_app_desc_t,

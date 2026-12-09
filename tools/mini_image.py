@@ -6,7 +6,7 @@ Layout, per ESP-IDF's app image format and components/jetkvm_ota:
   0    esp_image_header_t          24 bytes
   24   esp_image_segment_header_t   8 bytes
   32   esp_app_desc_t             256 bytes; version[32] at +16
-  288  jetkvm_ota_image_desc_t     64 bytes; magic "JKSK" then sku[32]
+  288  jetkvm_ota_image_desc_t     64 bytes; magic "JKSK" then sku[40]
 
 Usage: mini_image.py <image.bin>   prints "<version> <sku>"
 """
@@ -23,6 +23,7 @@ VERSION_OFFSET = APP_DESC_OFFSET + 16
 IMAGE_DESC_OFFSET = APP_DESC_OFFSET + 256
 IMAGE_DESC_MAGIC = 0x4B534B4A  # "JKSK" little-endian, jetkvm_ota.h
 SKU_OFFSET = IMAGE_DESC_OFFSET + 4
+SKU_CAPACITY = 40
 HEAD_BYTES = IMAGE_DESC_OFFSET + 64
 
 
@@ -47,7 +48,9 @@ def image_sku(head: bytes) -> str:
     (magic,) = struct.unpack_from("<I", head, IMAGE_DESC_OFFSET)
     if magic != IMAGE_DESC_MAGIC:
         return ""
-    return _cstring(head, SKU_OFFSET, 32)
+    field = head[SKU_OFFSET : SKU_OFFSET + SKU_CAPACITY]
+    value, terminator, _ = field.partition(b"\0")
+    return value.decode("ascii", "replace") if terminator else ""
 
 
 def read_head(path: Path) -> bytes:

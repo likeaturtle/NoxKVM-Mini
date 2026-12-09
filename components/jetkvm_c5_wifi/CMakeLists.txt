@@ -7,7 +7,7 @@ if(JETKVM_BOARD_VARIANT STREQUAL "wifi")
         "firmware/c5_network_adapter_zlib.bin")
 endif()
 
-if(JETKVM_BOARD_VARIANT STREQUAL "wifi")
+if(JETKVM_BOARD_VARIANT MATCHES "(^|_)wifi$")
     idf_component_register(
         SRCS "jetkvm_c5_wifi.c" "wifi_network_list.c" "wifi_join_failure.c" "wifi_access_point.c"
         INCLUDE_DIRS "include"

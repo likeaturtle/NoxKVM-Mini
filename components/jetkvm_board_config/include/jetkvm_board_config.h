@@ -41,8 +41,10 @@
 /* Hardware SKU sent to the release API (?sku=) and the cloud (X-Device-SKU).
  * One per board variant because the variants are separate images; the cloud
  * only serves an image built for the SKU that asks. */
-#if JETKVM_BOARD_WAVESHARE_NANO
-#define JETKVM_DEVICE_SKU "waveshare-p4-nano-wifi6-db"
+#if JETKVM_BOARD_WAVESHARE_NANO && JETKVM_BOARD_WIFI
+#define JETKVM_DEVICE_SKU "waveshare-p4-nano-wifi6-db-wireless"
+#elif JETKVM_BOARD_WAVESHARE_NANO
+#define JETKVM_DEVICE_SKU "waveshare-p4-nano-wifi6-db-ethernet"
 #elif JETKVM_BOARD_WIFI
 #define JETKVM_DEVICE_SKU "jetkvm-mini-wireless"
 #else
@@ -55,6 +57,7 @@
 #define JETKVM_SCREEN_PIN_RST 15
 #define JETKVM_SCREEN_PIN_CS 16
 
+#if !JETKVM_BOARD_WAVESHARE_NANO
 /* Netlist FPC1: C5 control and four-bit SDIO host connection. */
 #define JETKVM_C5_PIN_BOOT 7
 #define JETKVM_C5_PIN_EN 9
@@ -64,6 +67,7 @@
 #define JETKVM_C5_PIN_SDIO_D1 21
 #define JETKVM_C5_PIN_SDIO_D2 22
 #define JETKVM_C5_PIN_SDIO_D3 23
+#endif
 #else
 /* Ethernet-board screen connector nets. */
 #define JETKVM_SCREEN_PIN_DC 20

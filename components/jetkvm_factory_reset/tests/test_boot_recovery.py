@@ -44,7 +44,7 @@ static int jetkvm_board_network_screen_start(void) {
 #if JETKVM_BOARD_WIFI
 static int radio_error, wifi_setup_handlers, wifi_access_point_handlers;
 static int jetkvm_c5_wifi_start(void) {
-    assert(screen_calls > 0);
+    assert((screen_calls > 0) == JETKVM_BOARD_HAS_LOCAL_SCREEN);
     /* A normal boot turns the port off before the radio start can wait; a
      * boot with a pending reset waits until the reset has finished. */
     assert(started_this_boot == !pending);
@@ -85,8 +85,8 @@ int main(void) {
 #if JETKVM_BOARD_WIFI
     /* The local "Set up Wi-Fi" and "Hotspot Mode" entries act only once the
      * radio has started. */
-    assert(wifi_setup_handlers==1);
-    assert(wifi_access_point_handlers==1);
+    assert(wifi_setup_handlers==JETKVM_BOARD_HAS_LOCAL_SCREEN);
+    assert(wifi_access_point_handlers==JETKVM_BOARD_HAS_LOCAL_SCREEN);
 #endif
     /* Normal boots show the logo too; display failure must not stop boot. */
     int previous_screen_calls=screen_calls;
@@ -96,7 +96,7 @@ int main(void) {
     /* Only the boots that continue apply USB debugging, once each. */
     assert(usb_debugging_starts==continued);
 #if JETKVM_BOARD_WAVESHARE_NANO
-    assert(screen_calls == 0 && radio_calls == 0);
+    assert(screen_calls == 0 && (radio_calls > 0) == JETKVM_BOARD_WIFI);
 #endif
     puts("Boot gate: reset/radio/commit failure blocks normal services; success continues without reboot: PASS");
 }
@@ -104,7 +104,7 @@ int main(void) {
 with tempfile.TemporaryDirectory() as directory:
     path = Path(directory)
     (path / 'test.c').write_text(prefix + source[start:end] + suffix)
-    for wifi, waveshare in ((0, 0), (1, 0), (0, 1)):
+    for wifi, waveshare in ((0, 0), (1, 0), (0, 1), (1, 1)):
         subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror',
                         '-I', str(root / 'components/jetkvm_board_config/include'),
                         f'-DJETKVM_BOARD_WIFI={wifi}', f'-DJETKVM_BOARD_ETHERNET={1 - wifi}',

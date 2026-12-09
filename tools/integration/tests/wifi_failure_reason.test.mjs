@@ -8,7 +8,7 @@ import { webrtcStats } from '../lib/video.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const bench = readBench(benchFile(root, process.env.INTEGRATION_BENCH ?? ''));
-const skip = bench.JETKVM_SKU === 'jetkvm-mini-wireless' ? false : 'the Mini has no Wi-Fi';
+const skip = bench.JETKVM_SKU === 'jetkvm-mini-wireless' ? false : 'requires the original Wi-Fi Mini with a local display';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // What the local display's Wi-Fi status screen showed: the last reason of a

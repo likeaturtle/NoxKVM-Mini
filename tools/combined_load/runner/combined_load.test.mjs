@@ -5651,7 +5651,8 @@ test('the build has the bench file\'s board, setup code and cloud key URL, USB d
   assert.equal(benchBuildArguments(ethernet, false, false).USB_DEBUGGING, '0');
   assert.deepEqual(benchBuildArguments({ JETKVM_SKU: 'jetkvm-mini-wireless', JETKVM_WIFI_SSID: 'bench' }, false),
     { BOARD: 'wifi', WIFI_SETUP_LOG_CODE: '1', MOCK_CLOUD_JWKS_URL: '', USB_DEBUGGING: '1', MEMORY_OWNERS: '1', VIDEO_TUNING: '1' });
-  assert.equal(benchBuildArguments({ JETKVM_SKU: 'waveshare-p4-nano-wifi6-db' }, false).BOARD, 'waveshare_nano_wifi6_db');
+  assert.equal(benchBuildArguments({ JETKVM_SKU: 'waveshare-p4-nano-wifi6-db-ethernet' }, false).BOARD, 'waveshare_ethernet');
+  assert.equal(benchBuildArguments({ JETKVM_SKU: 'waveshare-p4-nano-wifi6-db-wireless' }, false).BOARD, 'waveshare_wifi');
   assert.throws(() => benchBuildArguments({ JETKVM_SKU: 'jetkvm' }, false), /JETKVM_SKU "jetkvm"/);
 });
 

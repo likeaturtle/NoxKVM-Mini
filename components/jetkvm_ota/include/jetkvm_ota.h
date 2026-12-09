@@ -22,7 +22,7 @@ extern "C" {
 #define JETKVM_OTA_ERROR_CAPACITY 232U
 #define JETKVM_OTA_TIMESTAMP_CAPACITY 32U
 #define JETKVM_OTA_API_URL_CAPACITY 192U
-#define JETKVM_OTA_IMAGE_SKU_CAPACITY 32U
+#define JETKVM_OTA_IMAGE_SKU_CAPACITY 40U
 /** "JKSK" little-endian: marks a jetkvm_ota_image_desc_t in an image. */
 #define JETKVM_OTA_IMAGE_DESC_MAGIC 0x4b534b4aU
 
@@ -37,7 +37,7 @@ extern "C" {
 typedef struct {
     uint32_t magic;
     char sku[JETKVM_OTA_IMAGE_SKU_CAPACITY];
-    uint8_t reserved[28];
+    uint8_t reserved[20];
 } jetkvm_ota_image_desc_t;
 /** {api_url}/releases plus deviceId, prerelease, sku and both version
  * constraints at their maximum lengths. */

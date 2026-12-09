@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { benchFile, readBench } from '../../combined_load/runner/build.mjs';
+import { benchFile, isWifiSku, readBench } from '../../combined_load/runner/build.mjs';
 import { connect, until } from '../lib/mini.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const bench = readBench(benchFile(root, process.env.INTEGRATION_BENCH ?? ''));
-const skip = bench.JETKVM_SKU === 'jetkvm-mini-wireless' ? false : 'the Mini has no Wi-Fi';
+const skip = isWifiSku(bench.JETKVM_SKU) ? false : 'the Mini has no Wi-Fi';
 const PRODUCTION = 'https://api.jetkvm.com';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 

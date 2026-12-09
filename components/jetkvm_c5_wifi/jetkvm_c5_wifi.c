@@ -9,8 +9,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if !JETKVM_BOARD_WAVESHARE_NANO
 #include "driver/gpio.h"
 #include "esp32_sdio_port.h"
+#include "esp_loader.h"
+#endif
 #include "cJSON.h"
 #include "esp_app_desc.h"
 #include "esp_attr.h"
@@ -18,7 +21,6 @@
 #include "esp_hosted.h"
 #include "esp_hosted_misc.h"
 #include "esp_heap_caps.h"
-#include "esp_loader.h"
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_random.h"
@@ -105,6 +107,7 @@
 
 static const char *TAG = "c5_wifi";
 
+#if !JETKVM_BOARD_WAVESHARE_NANO
 extern const uint8_t c5_bootloader_zlib_start[]
     asm("_binary_c5_bootloader_zlib_bin_start");
 extern const uint8_t c5_bootloader_zlib_end[]
@@ -169,6 +172,7 @@ static const c5_release_segment_t c5_release_segments[] = {
         .compressed_end = c5_network_adapter_zlib_end,
     },
 };
+#endif
 
 typedef struct {
     TaskHandle_t waiter;
@@ -637,7 +641,7 @@ static bool s_pending_station_config_valid;
 
 static void c5_start_status_task_if_needed(void);
 
-
+#if !JETKVM_BOARD_WAVESHARE_NANO
 static esp_err_t c5_prepare_normal_boot(void)
 {
     /* FPC1 exposes C5_BOOT and C5_EN. Hold BOOT high for normal boot; the
@@ -852,6 +856,7 @@ cleanup:
     vTaskDelay(pdMS_TO_TICKS(300));
     return result;
 }
+#endif
 
 static void c5_stop_bt_controller(void)
 {
@@ -3216,17 +3221,19 @@ static esp_err_t c5_wifi_start_impl(void)
         return error;
     }
 
+#if !JETKVM_BOARD_WAVESHARE_NANO
     error = c5_provision_hosted_mcu();
     if (error != ESP_OK) {
         ESP_LOGW(TAG,
                  "C5 BootROM provisioning unavailable; trying normal Hosted boot");
     }
+#endif
 
     ESP_LOGI(TAG,
              "Starting ESP-Hosted SDIO: CMD=%d CLK=%d D0=%d D1=%d D2=%d D3=%d",
-             JETKVM_C5_PIN_SDIO_CMD, JETKVM_C5_PIN_SDIO_CLK,
-             JETKVM_C5_PIN_SDIO_D0, JETKVM_C5_PIN_SDIO_D1,
-             JETKVM_C5_PIN_SDIO_D2, JETKVM_C5_PIN_SDIO_D3);
+             CONFIG_ESP_HOSTED_SDIO_PIN_CMD, CONFIG_ESP_HOSTED_SDIO_PIN_CLK,
+             CONFIG_ESP_HOSTED_SDIO_PIN_D0, CONFIG_ESP_HOSTED_SDIO_PIN_D1,
+             CONFIG_ESP_HOSTED_SDIO_PIN_D2, CONFIG_ESP_HOSTED_SDIO_PIN_D3);
     error = esp_hosted_init();
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "esp_hosted_init failed: %s", esp_err_to_name(error));

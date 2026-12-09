@@ -14,8 +14,13 @@ const VERSION_HASH_SPACE = 36n ** 5n;
 export const BOARDS = {
   'jetkvm-mini-ethernet': 'ethernet',
   'jetkvm-mini-wireless': 'wifi',
-  'waveshare-p4-nano-wifi6-db': 'waveshare_nano_wifi6_db',
+  'waveshare-p4-nano-wifi6-db-ethernet': 'waveshare_ethernet',
+  'waveshare-p4-nano-wifi6-db-wireless': 'waveshare_wifi',
 };
+
+export function isWifiSku(sku) {
+  return BOARDS[sku]?.endsWith('wifi') ?? false;
+}
 
 export const FIRMWARE_INPUTS = [
   'Dockerfile',

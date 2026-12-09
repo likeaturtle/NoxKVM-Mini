@@ -4,7 +4,7 @@
 #
 # The Wi-Fi board takes a 64 KiB window: a larger one lets a sender overflow
 # the ESP32-C5's buffers, which then drop other traffic with the upload.
-if(JETKVM_BOARD_VARIANT STREQUAL "wifi")
+if(JETKVM_BOARD_VARIANT MATCHES "(^|_)wifi$")
     set(_jetkvm_tcp_wnd_board_default "65536")
 else()
     set(_jetkvm_tcp_wnd_board_default "1310720")
