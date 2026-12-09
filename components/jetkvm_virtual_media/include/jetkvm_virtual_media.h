@@ -219,9 +219,7 @@ esp_err_t jetkvm_virtual_media_init(void);
 jetkvm_virtual_media_format_result_t jetkvm_virtual_media_format_exfat(
     jetkvm_virtual_media_space_t *space);
 
-/** The card-detect pin now: true with a card in the slot. It can differ
- * from card_present for up to 500 ms, until the card-detect task has
- * counted the change. */
+/** Read the socket switch, or query an initialized card on a switchless socket. */
 bool jetkvm_virtual_media_card_in_slot(void);
 
 /** Copy one coherent state snapshot. */

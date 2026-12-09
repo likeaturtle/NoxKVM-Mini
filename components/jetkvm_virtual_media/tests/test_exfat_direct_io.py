@@ -54,6 +54,13 @@ for contract in (
 ):
     assert contract in COMPONENT_CMAKE, f"missing TF A/B build contract: {contract}"
 
+nano_options = COMPONENT_CMAKE.split('if(JETKVM_BOARD_VARIANT STREQUAL "waveshare_nano_wifi6_db")')[1].split("endif()")[0]
+assert 'set(JETKVM_TF_SDMMC_SLOT "0")' in nano_options
+assert 'set(JETKVM_TF_INTERNAL_PULLUPS "1")' in nano_options
+nano_pins = SOURCE.split("#if JETKVM_BOARD_WAVESHARE_NANO", 1)[1].split("#else", 1)[0]
+assert "#define TF_POWER_GPIO GPIO_NUM_45" in nano_pins
+assert "TF_CARD_DETECT_GPIO" not in nano_pins
+
 for contract in (
     "#define TF_PIN_CLK GPIO_NUM_43",
     "#define TF_PIN_CMD GPIO_NUM_44",

@@ -47,8 +47,13 @@
 #include "psa/crypto.h"
 #endif
 
+#if JETKVM_BOARD_WAVESHARE_NANO
+#include "vfs_fat_internal.h"
+#define TF_POWER_GPIO GPIO_NUM_45
+#else
 #define TF_CARD_DETECT_GPIO GPIO_NUM_45
 #define TF_POWER_GPIO GPIO_NUM_46
+#endif
 #ifndef JETKVM_TF_POWER_OFF_MS
 #define JETKVM_TF_POWER_OFF_MS 500
 #endif
@@ -178,6 +183,9 @@ typedef struct {
     TaskHandle_t card_detect_task;
     BYTE drive;
     sdmmc_card_t *card;
+#if JETKVM_BOARD_WAVESHARE_NANO
+    sdmmc_card_t *unmounted_card;
+#endif
     sd_pwr_ctrl_handle_t io_power;
     SemaphoreHandle_t mutex;
     StaticSemaphore_t mutex_storage;
@@ -1710,7 +1718,7 @@ static esp_err_t get_space_locked(jetkvm_virtual_media_space_t *space)
 static _Atomic bool s_card_test_removed;
 #endif
 
-/* GPIO45, the socket's card-detect switch, is low with a card in the slot. */
+/* On sockets without a detect switch, CMD13 needs the storage mutex. */
 static bool card_detected(void)
 {
 #if JETKVM_TF_CARD_TEST
@@ -1718,17 +1726,29 @@ static bool card_detected(void)
         return false;
     }
 #endif
+#if JETKVM_BOARD_WAVESHARE_NANO
+    sdmmc_card_t *card = s_ctx.card ? s_ctx.card : s_ctx.unmounted_card;
+    return card != NULL && sdmmc_get_status(card) == ESP_OK;
+#else
     return gpio_get_level(TF_CARD_DETECT_GPIO) == 0;
+#endif
 }
 
 bool jetkvm_virtual_media_card_in_slot(void)
 {
+#if JETKVM_BOARD_WAVESHARE_NANO
+    if (lock_context() != ESP_OK) {
+        return false;
+    }
+    bool present = card_detected();
+    unlock_context();
+    return present;
+#else
     return card_detected();
+#endif
 }
 
-/* Powers the slot through a reset, reads the card-detect pin and mounts the
- * card in the slot. Caller owns s_ctx.mutex. */
-static esp_err_t init_storage_locked(void)
+static esp_err_t power_cycle_slot_locked(void)
 {
     /*
      * On-chip LDO channel 4 (LDO_VO4) powers the VDD_IO_5 domain behind
@@ -1783,7 +1803,7 @@ static esp_err_t init_storage_locked(void)
              gpio_get_level(TF_PIN_D0), gpio_get_level(TF_PIN_D1),
              gpio_get_level(TF_PIN_D2), gpio_get_level(TF_PIN_D3));
 
-    /* Q1 is a high-side P-MOS: GPIO46 high removes card VDD, low enables it. */
+    /* Q1 is a high-side P-MOS: a high gate removes card VDD, low enables it. */
     gpio_config_t power = {
         .pin_bit_mask = 1ULL << TF_POWER_GPIO,
         .mode = GPIO_MODE_INPUT_OUTPUT,
@@ -1808,8 +1828,8 @@ static esp_err_t init_storage_locked(void)
     if (error != ESP_OK) {
         return error;
     }
-    ESP_LOGI(TAG, "TF power off GPIO46=%d discharge=%d ms",
-             gpio_get_level(TF_POWER_GPIO), TF_POWER_OFF_DELAY_MS);
+    ESP_LOGI(TAG, "TF power off GPIO%d=%d discharge=%d ms",
+             TF_POWER_GPIO, gpio_get_level(TF_POWER_GPIO), TF_POWER_OFF_DELAY_MS);
     vTaskDelay(pdMS_TO_TICKS(TF_POWER_OFF_DELAY_MS));
 #if JETKVM_TF_Q1_RC_TEST
     run_tf_q1_rc_test("off_5s");
@@ -1818,8 +1838,8 @@ static esp_err_t init_storage_locked(void)
     if (error != ESP_OK) {
         return error;
     }
-    ESP_LOGI(TAG, "TF power on GPIO46=%d bus-low hold=%d ms",
-             gpio_get_level(TF_POWER_GPIO), TF_POWER_LOW_DELAY_MS);
+    ESP_LOGI(TAG, "TF power on GPIO%d=%d bus-low hold=%d ms",
+             TF_POWER_GPIO, gpio_get_level(TF_POWER_GPIO), TF_POWER_LOW_DELAY_MS);
     vTaskDelay(pdMS_TO_TICKS(TF_POWER_LOW_DELAY_MS));
 
     for (size_t i = 0; i < sizeof(bus_pins) / sizeof(bus_pins[0]); ++i) {
@@ -1836,6 +1856,22 @@ static esp_err_t init_storage_locked(void)
              gpio_get_level(TF_PIN_D0), gpio_get_level(TF_PIN_D1),
              gpio_get_level(TF_PIN_D2), gpio_get_level(TF_PIN_D3));
 
+    return ESP_OK;
+}
+
+static esp_err_t init_storage_locked(void)
+{
+    esp_err_t error = ESP_OK;
+    /* With no detect switch the empty socket stays powered between probes. */
+    if (!JETKVM_BOARD_WAVESHARE_NANO || !s_ctx.initialized ||
+        gpio_get_level(TF_POWER_GPIO) != 0) {
+        error = power_cycle_slot_locked();
+        if (error != ESP_OK) {
+            return error;
+        }
+    }
+
+#if !JETKVM_BOARD_WAVESHARE_NANO
     gpio_config_t detect = {
         .pin_bit_mask = 1ULL << TF_CARD_DETECT_GPIO,
         .mode = GPIO_MODE_INPUT,
@@ -1853,6 +1889,7 @@ static esp_err_t init_storage_locked(void)
         ESP_LOGI(TAG, "HTTP virtual-media backend ready; no TF card present");
         return ESP_OK;
     }
+#endif
 
     /* GPIO39..44 are slot 0's dedicated pins. Slot 1 deliberately routes the
      * same pins through the GPIO matrix and is retained as a board-level A/B:
@@ -1990,6 +2027,22 @@ static esp_err_t init_storage_locked(void)
         free(card);
         card = NULL;
     }
+#elif JETKVM_BOARD_WAVESHARE_NANO
+    /* Keep a responding card addressable by CMD13 even without a FAT volume. */
+    card = calloc(1, sizeof(*card));
+    error = card ? esp_vfs_fat_sdmmc_sdcard_init(&host, &slot, card, NULL)
+                 : ESP_ERR_NO_MEM;
+    if (error == ESP_OK) {
+        s_ctx.card_present = true;
+        error = esp_vfs_fat_mount_initialized(card, STORAGE_MOUNT_POINT, &mount);
+        if (error != ESP_OK) {
+            s_ctx.unmounted_card = card;
+        }
+    } else if (card != NULL) {
+        heap_caps_free(card->host.dma_aligned_buffer);
+        free(card);
+        card = NULL;
+    }
 #else
     error = esp_vfs_fat_sdmmc_mount(STORAGE_MOUNT_POINT, &host, &slot,
                                     &mount, &card);
@@ -2097,7 +2150,7 @@ esp_err_t jetkvm_virtual_media_init(void)
     ESP_LOGI(TAG, "TF SD ACMD23 pre-erase hints disabled");
 #endif
     esp_err_t error = init_storage_locked();
-    if (error == ESP_OK) {
+    if (error == ESP_OK && !(JETKVM_BOARD_WAVESHARE_NANO && JETKVM_TF_RAW_BOOT_SELFTEST)) {
         start_card_detect_locked();
     }
     unlock_context();
@@ -2110,6 +2163,7 @@ esp_err_t jetkvm_virtual_media_init(void)
  * exFAT. */
 static esp_err_t register_unmounted_card_locked(void)
 {
+#if !JETKVM_BOARD_WAVESHARE_NANO
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
     host.slot = JETKVM_TF_SDMMC_SLOT;
     host.max_freq_khz = JETKVM_TF_SDMMC_FREQ_KHZ;
@@ -2135,16 +2189,24 @@ static esp_err_t register_unmounted_card_locked(void)
 #if JETKVM_TF_INTERNAL_PULLUPS
     slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
 #endif
-
+#endif
     const esp_vfs_fat_sdmmc_mount_config_t mount = {
         .format_if_mount_failed = true,
         .max_files = 12,
         .allocation_unit_size = 64U * 1024U,
         .use_one_fat = false,
     };
+#if JETKVM_BOARD_WAVESHARE_NANO
+    sdmmc_card_t *card = s_ctx.unmounted_card;
+    esp_err_t error = esp_vfs_fat_mount_initialized(card, STORAGE_MOUNT_POINT, &mount);
+    if (error == ESP_OK) {
+        s_ctx.unmounted_card = NULL;
+    }
+#else
     sdmmc_card_t *card = NULL;
     esp_err_t error = esp_vfs_fat_sdmmc_mount(
         STORAGE_MOUNT_POINT, &host, &slot, &mount, &card);
+#endif
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "failed to initialize TF card for formatting: %s",
                  esp_err_to_name(error));
@@ -2166,9 +2228,7 @@ jetkvm_virtual_media_format_result_t jetkvm_virtual_media_format_exfat(
     if (space == NULL || lock_context() != ESP_OK) {
         return JETKVM_VIRTUAL_MEDIA_FORMAT_FAILED;
     }
-    /* The card-detect task notices a removal within half a second; check
-     * the pin once more immediately before the destructive operation. The
-     * task owns card_present and ends what uses a removed card. */
+    /* Recheck presence immediately before formatting; the last poll may predate removal. */
     const jetkvm_storage_format_inputs_t inputs = {
         .initialized = s_ctx.initialized,
         .card_present = s_ctx.card_present && card_detected(),
@@ -4142,6 +4202,15 @@ static void remove_storage_locked(void)
         }
         s_ctx.card = NULL;
     }
+#if JETKVM_BOARD_WAVESHARE_NANO
+    if (s_ctx.unmounted_card != NULL) {
+        sdmmc_card_t *card = s_ctx.unmounted_card;
+        (void)card->host.deinit_p(card->host.slot);
+        heap_caps_free(card->host.dma_aligned_buffer);
+        free(card);
+        s_ctx.unmounted_card = NULL;
+    }
+#endif
     memset(&s_ctx.image, 0, sizeof(s_ctx.image));
     memset(&s_ctx.upload, 0, sizeof(s_ctx.upload));
     memset(&s_ctx.upload_metadata, 0, sizeof(s_ctx.upload_metadata));
@@ -4151,11 +4220,38 @@ static void remove_storage_locked(void)
     ESP_LOGI(TAG, "TF card removed");
 }
 
-/* Reads the card-detect pin every TF_DETECT_POLL_MS and acts on a change
- * that two readings in a row show (tf_detect_contract.h). */
+/* The Nano has no switch. Two missed CMD13 replies debounce removal. */
 static void tf_card_detect_task(void *argument)
 {
     (void)argument;
+#if JETKVM_BOARD_WAVESHARE_NANO
+    bool missed_status = false;
+    unsigned poll_ms = 1000;
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(poll_ms));
+        if (xSemaphoreTake(s_ctx.mutex, pdMS_TO_TICKS(TF_DETECT_POLL_MS)) != pdTRUE) {
+            continue;
+        }
+        if (s_ctx.card_present) {
+            const bool missing = !card_detected();
+            if (missing && missed_status) {
+                remove_storage_locked();
+            }
+            missed_status = missing;
+        } else {
+            missed_status = false;
+#if JETKVM_TF_CARD_TEST
+            if (atomic_load(&s_card_test_removed)) {
+                unlock_context();
+                continue;
+            }
+#endif
+            (void)init_storage_locked();
+        }
+        poll_ms = s_ctx.card_present ? 1000 : 5000;
+        unlock_context();
+    }
+#else
     jetkvm_tf_detect_t detect;
     jetkvm_tf_detect_start(&detect, card_detected());
     for (;;) {
@@ -4185,6 +4281,7 @@ static void tf_card_detect_task(void *argument)
         }
         unlock_context();
     }
+#endif
 }
 
 /* Without the task the card in the slot at the start stays the card, as

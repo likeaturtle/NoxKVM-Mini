@@ -73,6 +73,12 @@ set(JETKVM_TF_UPLOAD_COPY_PIPELINE "0" CACHE STRING
 set(JETKVM_TF_SD_ACMD23 "0" CACHE STRING
     "Send SD ACMD23 pre-erase hints before native multi-block writes")
 
+if(JETKVM_BOARD_VARIANT STREQUAL "waveshare_nano_wifi6_db")
+    # GPIO39..44 use slot 0 on the Nano. Older build caches select slot 1.
+    set(JETKVM_TF_SDMMC_SLOT "0")
+    set(JETKVM_TF_INTERNAL_PULLUPS "1")
+endif()
+
 if(NOT JETKVM_TF_SDMMC_SLOT MATCHES "^[01]$")
     message(FATAL_ERROR "JETKVM_TF_SDMMC_SLOT must be 0 or 1")
 endif()

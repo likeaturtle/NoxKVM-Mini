@@ -48,7 +48,8 @@ GPIO45 is the card-detect switch, low with a card present. The `tf_detect` task 
 
 - SDMMC pins: GPIO43 CLK, GPIO44 CMD, GPIO39 to GPIO42 for D0 to D3. Slot 0 uses IO_MUX, slot 1 the GPIO matrix.
 - On-chip LDO channel 4 powers the GPIO39 to GPIO48 IO domain and the external 51 kΩ pull-ups. Firmware sets it to 3.3 V before configuring any TF pin and hands it to the SDMMC driver, so UHS-I can switch signalling to 1.8 V. Card power stays at 3.3 V.
-- GPIO46 switches card power through Q1, a high-side P-MOSFET. At boot and insertion, firmware holds the bus low to avoid back-powering the card, cuts power for 500 ms, then starts SDMMC. A card left in SPI mode still needs a physical power cycle.
+- On the Mini boards GPIO46 switches card power through Q1, a high-side P-MOSFET. At boot and insertion, firmware holds the bus low to avoid back-powering the card, cuts power for 500 ms, then starts SDMMC. A card left in SPI mode still needs a physical power cycle.
+- The Waveshare ESP32-P4-NANO-WIFI6-DB uses slot 0, internal pull-ups and active-low power on GPIO45. The socket has no card-detect switch. The driver polls an initialized card with CMD13 and retries discovery on an empty socket.
 
 CMake cache options `JETKVM_TF_SDMMC_SLOT`, `JETKVM_TF_SDMMC_WIDTH` and `JETKVM_TF_SDMMC_FREQ_KHZ` (production: 4-bit, 40 MHz; above 40 MHz enables UHS-I) and the `JETKVM_TF_*` self-test switches are for diagnostics only.
 

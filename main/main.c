@@ -915,7 +915,7 @@ static void usb_service_state_changed(
         snapshot->initialized && snapshot->configuration_ready);
 }
 
-#if USB_MSC_BENCHMARK_AUTOMOUNT_FIRST_IMAGE && JETKVM_BOARD_HAS_TF_STORAGE
+#if USB_MSC_BENCHMARK_AUTOMOUNT_FIRST_IMAGE
 static bool benchmark_filename_has_suffix(const char *filename,
                                           const char *suffix)
 {
@@ -1157,9 +1157,7 @@ void app_main(void)
     }
 
     p4_device_set_virtual_media_http_available(false);
-#if !JETKVM_BOARD_HAS_TF_STORAGE
-    ESP_LOGI(TAG, "TF storage disabled for this board");
-#elif P4_SKIP_TF_DIAGNOSTIC
+#if P4_SKIP_TF_DIAGNOSTIC
     ESP_LOGW(TAG, "P4_DIAG TF/SDMMC initialization disabled");
 #else
     ret = jetkvm_virtual_media_init();
@@ -1405,20 +1403,18 @@ void app_main(void)
         .get = session_timeout_get, .set = session_timeout_set});
     /* Before the transport start: the first deviceCapabilities reply of an
      * rpc channel reports storage_download from this context. */
-    if (JETKVM_BOARD_HAS_TF_STORAGE) {
-        const jetkvm_storage_download_hooks_t storage_download_hooks = {
-            .listener = storage_download_listener,
-            .video_pause = storage_download_video_pause,
-        };
-        jetkvm_storage_download_set_hooks(&storage_download_hooks);
-        const jetkvm_storage_download_context_t storage_download_context = {
-            .start = storage_download_start,
-            .get_state = storage_download_get_state,
-            .cancel = storage_download_cancel,
-        };
-        jetkvm_control_set_default_storage_download_context(
-            &storage_download_context);
-    }
+    const jetkvm_storage_download_hooks_t storage_download_hooks = {
+        .listener = storage_download_listener,
+        .video_pause = storage_download_video_pause,
+    };
+    jetkvm_storage_download_set_hooks(&storage_download_hooks);
+    const jetkvm_storage_download_context_t storage_download_context = {
+        .start = storage_download_start,
+        .get_state = storage_download_get_state,
+        .cancel = storage_download_cancel,
+    };
+    jetkvm_control_set_default_storage_download_context(
+        &storage_download_context);
     ESP_ERROR_CHECK(webrtc_transport_start());
     mdns_advertise();
     if (s_cloud_oidc_validator) {
