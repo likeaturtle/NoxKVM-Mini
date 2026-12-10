@@ -96,6 +96,8 @@ idf.py -B build-waveshare-wifi -p /dev/cu.usbmodemXXXX flash monitor
 
 **查看有线版 IP。** 将网线接入启用了 DHCP 的网络，在串口日志中找到 `ETH Got IP:` 后的设备 IP，然后在同一局域网的浏览器中打开该地址。
 
+微雪有线版已在 TC358743 V1.0 桥板上验证 1080p30 输入和浏览器出画。板载 Type-C 用于供电和串口，目标 USB 走 J2 或 P2。接线、USB 媒体排查和实测进度见[微雪硬件指南](docs/esp32-p4-nano-wifi6-db/README.md)与[交接文档](docs/esp32-p4-nano-wifi6-db/HANDOFF.md)。
+
 ## Tests
 
 ```sh

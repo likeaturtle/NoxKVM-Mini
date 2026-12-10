@@ -2,6 +2,8 @@
 
 This component owns the target-facing USB device on the ESP32-P4 USB 2.0 high-speed (UTMI) controller. It presents JetKVM-compatible HID functions and the virtual-media mass-storage (MSC) drive, with optional audio (speaker and microphone), camera (UVC) and OS Services interfaces. The separate USB Serial/JTAG controller stays reserved for the debug console and flashing.
 
+On the Waveshare ESP32-P4-NANO-WIFI6-DB, the onboard Type-C port serves the USB-to-UART bridge. The high-speed device controller connects to J2 Type-A and to P2 pins 21 (D+) and 23 (D−), with ground on pin 25. See the [Waveshare wiring guide](../../docs/esp32-p4-nano-wifi6-db/README.md#p2-usb-c) before connecting a host to either connector.
+
 ## Interface
 
 - `jetkvm_usb_hid_set_descriptor_configuration()` selects IDs, strings and enabled functions for the next `jetkvm_usb_hid_init()`. It is rejected unless the driver is stopped.

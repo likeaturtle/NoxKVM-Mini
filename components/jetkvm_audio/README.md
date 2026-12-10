@@ -6,6 +6,8 @@ This component exposes an optional USB Audio Class 2 speaker to the host and str
 
 A worker averages each 20 ms stereo frame to mono and encodes it at 64 kbit/s. The USB function stays stereo, so one-channel sound arrives at half amplitude. The SDP `rtpmap` stays `opus/48000/2`, as RFC 7587 requires. The packet queue drops its oldest packet when full. USB, preference, peer, or video-hold changes flush it.
 
+When diagnosing a silent speaker, check `usbHid.mounted` in `/webrtc/stats`, enable the speaker in the web UI, then play sound on the host with the KVM USB audio output selected. Check that `audio.streaming` is true and `audio.receivedPackets` increases. For the microphone, share it in the browser and select the KVM input in a recording application on the host. See the [Waveshare media checks](../../docs/esp32-p4-nano-wifi6-db/README.md#usb-media).
+
 ## Constraints
 
 - The worker runs on CPU0 above HTTP and below TCP/IP, because the USB FIFO holds only about 42 ms. CPU1 belongs to the H.264 encoder.

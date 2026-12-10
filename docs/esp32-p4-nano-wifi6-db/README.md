@@ -15,11 +15,11 @@ idf.py -B build-waveshare-ethernet -DJETKVM_BOARD_VARIANT=waveshare_ethernet bui
 idf.py -B build-waveshare-wifi -DJETKVM_BOARD_VARIANT=waveshare_wifi build
 ```
 
-检查应用镜像身份可执行 `python3 tools/mini_image.py <构建目录>/jetkvm-mini.bin`，输出版本号和 SKU。有线配置使用 QIO Flash、200 MHz PSRAM 和 WARN 级引导日志。启用 TF 后的应用镜像约 3.96 MiB，在 6 MiB OTA 槽内余 34%。有线版首次整片烧录使用 `build-waveshare-ethernet/jetkvm-mini-full.bin`，起始地址为 `0x0`。镜像校验与主机启动路径测试已通过。
+检查应用镜像身份可执行 `python3 tools/mini_image.py <构建目录>/jetkvm-mini.bin`，输出版本号和 SKU。有线配置使用 QIO Flash、200 MHz PSRAM 和 WARN 级引导日志。本轮有线 HDMI 应用镜像为 4,315,632 字节，在 6 MiB OTA 槽内余 31%。有线版首次整片烧录使用 `build-waveshare-ethernet/jetkvm-mini-full.bin`，起始地址为 `0x0`。镜像校验与主机启动路径测试已通过。
 
 **实板验证。** 固件 `0.5.0-p4.1` 已在 ESP32-P4 v3.2、16 MB Flash、32 MB PSRAM 的微雪板上启动。串口报告有线无屏模式，启动约 4.7 秒后通过 DHCP 取得 IPv4 地址，浏览器成功加载 JetKVM 首次设置页面（`/welcome`）。首个有线无屏版本曾在 TF 服务未初始化时报告虚拟介质状态读取失败。本次启用 TF 后，实板以 4 位、40 MHz 挂载了容量 31,914,983,424 字节的卡，镜像目录为 `/sdcard/jetkvm/images`。局域网请求 `GET /storage/space` 返回 31,757,516,800 字节可用空间，`GET /storage/files` 返回 HTTP 200。实体卡热拔插、USB 主机从镜像启动、首次设置持久化和网线重连仍待验证。
 
-实板验收使用网线和 Type-C 串口，拔下屏幕、TF 卡、采集桥与目标 USB。用 `idf.py -B build-waveshare-ethernet -p <串口> flash monitor` 写入后，核对串口板型日志和 `ETH Got IP` 地址。在同一局域网从浏览器打开该 IP，完成网页首次设置并重启，确认设置保留；拔插网线后再验证网页可达。
+仅验证无外设启动时，保留网线和 Type-C 串口，拔下屏幕、TF 卡、采集桥与目标 USB。用 `idf.py -B build-waveshare-ethernet -p <串口> flash monitor` 写入后，核对串口板型日志和 `ETH Got IP` 地址。在同一局域网从浏览器打开该 IP，完成网页首次设置并重启，确认设置保留；拔插网线后再验证网页可达。
 
 ## 硬件连接
 
@@ -36,10 +36,8 @@ idf.py -B build-waveshare-wifi -DJETKVM_BOARD_VARIANT=waveshare_wifi build
 | 13、14 | SCL、SDA | 分别接 P4 GPIO8、GPIO7，与板载外设共享 I²C |
 | 15 | 3.3 V | 为桥板和板载 27 MHz 振荡器 X1 供电 |
 
-- **硬件复位。** 从微雪排针 GPIO32 单独引线到桥板 `CAM_GPIO`；按图，桥板 22PIN 的 6 脚也连接此网，可在断电时确认实际焊点。GPIO32 以开漏方式拉低复位、释放后由上拉电阻拉高。只接 15 针排线时，P4 无法主动拉低复位脚。桥板 H2 的 1 脚为 INT，现驱动仅读取它作诊断，首版按可选输入处理。
+- **硬件复位。** 从微雪排针 GPIO32 单独引线到桥板 `CAM_GPIO`；按图，桥板 22PIN 的 6 脚也连接此网，可在断电时确认实际焊点。GPIO32 以开漏方式拉低复位、释放后由上拉电阻拉高。只接 15 针排线时，P4 无法主动拉低复位脚。桥板 H2 的 1 脚为 INT，微雪版使用轮询，H2 的 INT 可留空。
 - **控制总线。** 微雪端 SCL/SDA 各经 2.2 kΩ 上拉到 3.3 V，桥板 R8/R13 各经 4.7 kΩ 接标为 `1V8` 的分压节点。首次上电先测两线空闲电压，并与 P4 和桥芯片两端的输入门限核对。图中桥片 VDDIO2 为 3.3 V，按其规格，高电平至少为 2.31 V。随后以 100 kHz、7 位地址 `0x0F` 连续读取芯片 ID，分别记录冷启动和硬复位后的结果。[东芝数据手册，第 10、18 页](https://toshiba-semicon-storage.com/info/TC358743XBG_datasheet_en_20260511.pdf?did=35655&prodName=TC358743XBG)
-- **USB 与供电。** 微雪 Type-C 用于供电、下载和 UART 日志；连接被控电脑的 HID、虚拟介质和 USB 音频走 J2 Type-A 的高速 OTG 数据线。J2 的 VBUS 接板上 5 V 输出。两端联机前，应在台架确认设备侧转接线的 VBUS 隔离或电源切换方式，避免被控电脑与开发板的两路 5 V 直接并联。微雪 `11_usb_extend_screen` 可用于核对高速设备模式。[微雪接口说明](https://docs.waveshare.net/ESP32-P4-NANO-WIFI6-DB/) · [项目 USB 设备实现](../../components/jetkvm_usb_hid/README.md)
-
 2026-12-10 有线版实测中，驱动在 GPIO7/8 读到桥片 ID，写入并回读了 256 字节 EDID。设备报告 TMDS、PLL 和同步均已锁定，检测到 1920×1080、30 Hz 输入，H.264 编码累计 1064 个 P 帧和 76 个 IDR 帧。用户确认浏览器出画。该次开机初期曾短暂显示 `tmds=0 sync=0`，约在启动第 23 秒完成 CSI 锁定。GPIO32 飞线的实际连接未确认。
 
 ## HDMI 无画面时的串口检查
@@ -52,6 +50,38 @@ idf.py -B build-waveshare-wifi -DJETKVM_BOARD_VARIANT=waveshare_wifi build
 | `bridge bus: sda=7`、`scl=8` 后出现 `bridge address 0x0f did not acknowledge` | 先按上表核对 J3 排线、桥板供电、复位释放、27 MHz 时钟与 SDA/SCL 空闲电压。 |
 | 出现 `chip id=`、`program 256-byte EDID`，随后持续 `waiting for HDMI signal` | 控制总线已经可以读桥片。检查 EDID 写入是否报错，再检查 HDMI 信号源是否识别到显示器、HPD 和输出模式。 |
 | 出现 `csi:timings de=1280x720`，浏览器仍无图 | 桥片已读到输入时序。继续检查两条 CSI 数据线和时钟线，并记录 CSI 出帧、H.264 编码和浏览器接收统计。 |
+
+<a id="p2-usb-c"></a>
+
+## 目标 USB 与 P2 外接 Type-C 母座
+
+板载 Type-C 接 USB 转串口芯片，用于供电、下载和 UART 日志。ESP32-P4 的高速 USB 数据线同时引到 J2 Type-A 和排针 P2。HID、虚拟介质、USB Audio 和 UVC 摄像头共用这一个设备端口。J2 的 VBUS 接板上 5 V 输出，用 J2 接被控电脑时需隔离两侧的 5 V 电源。[微雪原理图，第 3 页](https://github.com/waveshareteam/ESP32-P4-NANO-WIFI6-DB/blob/main/hardware/schematics/ESP32-P4-NANO-WIFI6-DB.pdf) · [排针图](https://github.com/waveshareteam/ESP32-P4-NANO-WIFI6-DB/blob/main/assert/Header.webp)
+
+下表用于**板载 Type-C 独立供电，P2 外接 USB 2.0 Type-C 母座连接被控电脑**的台架方案。针号已按原理图核对，转接板枚举与高速传输尚待实测。使用 P2 时 J2 留空。
+
+| 新母座信号 | 接线 |
+| --- | --- |
+| D+（A6、B6） | 两脚在母座旁相连，接 P2-21（USBD_P） |
+| D−（A7、B7） | 两脚在母座旁相连，接 P2-23（USBD_N） |
+| GND（A1、A12、B1、B12） | 共接 P2-25（GND） |
+| CC1（A5）、CC2（B5） | 每脚各用一颗独立的 5.1 kΩ 电阻接地。两脚保持独立，成品转接板若已装下拉，沿用原电阻 |
+| VBUS（A4、A9、B4、B9） | 四脚在母座侧共为主机 VBUS，台架试接时此节点留空，与微雪板 5 V、3.3 V 和 GND 均隔开 |
+
+普通 USB 数据线可保留 VBUS 芯线，隔离点在转接板。断电时确认母座 VBUS 与板上 5 V、GND 均无短接，再接电脑。D+/D− 使用短双绞线。长期自供电设计应通过 5 V 兼容的检测电路感知主机 VBUS，并由固件据此控制设备连接。当前驱动配置为 `self_powered=false`、`vbus_monitor_io=-1`。[USB 驱动](../../components/jetkvm_usb_hid/jetkvm_usb_hid.c) · [Type-C 设备端接法](https://www.synopsys.com/articles/implementing-usb-type-c.html)
+
+<a id="usb-media"></a>
+
+## 网页音频与摄像头排查
+
+先查设备的 `GET /webrtc/stats`。被控电脑完成 USB 枚举并选择设备配置后，`usbHid.mounted` 应为 `true`。若为 `false`，先查 J2 或 P2 到被控电脑的数据连接，以及主机的 USB 设备列表。网页能显示 HDMI 画面只验证了视频采集和网络链路。
+
+| 功能 | 传输方向与验证方法 |
+| --- | --- |
+| 扬声器 | 被控电脑 → USB Audio → 网页。开启网页扬声器，在被控电脑选择 JetKVM USB 音频输出并播放声音，检查 `audio.enabled`、`audio.streaming` 和递增的 `audio.receivedPackets`。当前固件从 USB 获取主机声音。 |
+| 麦克风 | 网页共享的麦克风 → 被控电脑的 USB 音频输入。在被控电脑的录音应用里选中该设备并开始录音。 |
+| 摄像头 | 网页共享的摄像头 → 被控电脑的 USB 摄像头（UVC）。在被控电脑选中该设备并开启预览。 |
+
+“目标计算机未使用”表示网页已共享、本次尚未检测到被控端使用该流。仅授予浏览器麦克风或摄像头权限并不能验证整条链路。[网页状态判断](../../frontend/jetkvm-ui/src/components/popovers/HostMediaPopover.tsx) · [本次实板记录](HANDOFF.md)
 
 ## 固件改动
 
