@@ -13,6 +13,30 @@
 | 台架 | 上次 Type-C 串口为 `/dev/cu.usbmodem5CF71854461`，网口 DHCP 地址为 `192.168.66.254`。重新接板后以串口 `ETH Got IP` 为准。Type-C 用于调试，J2 Type-A 和 P2 引出同一组目标 USB 数据线。 |
 | 硬件资料 | 本机微雪例程目录为 `/Users/fujd/Desktop/ESP32-P4-NANO-WIFI6-DB-main/examples/esp_idf/`。用户指定的 TC358743XBG 桥板有 15、20、22 针座，当前方案用 15PIN。逐针接线和复位方案见[移植方案](README.md)与[用户提供的桥板原理图](tc358743-schematic.png)。 |
 
+## 微雪 Wi-Fi 测试版与正式版
+
+截至 2026-12-10，两项实板修复都已进入 `waveshare_wifi` 共用源码。屏幕和按键接好后，正式版从包含下列提交的源码构建即可。若发布分支较旧，先核对并补入这两项修复。
+
+| 要带入正式版的修复 | 测试版实板结果 |
+| --- | --- |
+| `eb57d79` 将 P4 的 SDIO 接收模式改为 streaming，匹配板载 C5。 | C5 从机版本为 2.12.9。启动日志显示 `SDIO mode: slave: streaming, host: streaming`，随后 BLE 配网成功，重启后能自动重连已保存的 Wi-Fi。 |
+| `945ee84` 为微雪 Wi-Fi 版启用 TC358743 采集，复用有线版的桥片配置。 | 自制 V1.0 桥板经 J3 锁定 1080p30，用户确认浏览器通过 Wi-Fi 出画。 |
+
+| 同一提交的构建差异 | 当前测试固件 | 正式固件 |
+| --- | --- | --- |
+| 配网码与串口 | `JETKVM_WIFI_SETUP_LOG_CODE=1`，固定六位码 `246810`，启动 BLE 配网时将码打印到串口。 | `JETKVM_WIFI_SETUP_LOG_CODE=0`，按现有流程生成随机六位码。串口可提示 BLE 设备名，配网码仅在配网客户端连接后由本地屏显示。 |
+| 版本与发布 | 当前为 `0.5.0-p4.1+codelog`。发布脚本会拒绝含配网码日志的镜像。 | 相同基础版本为 `0.5.0-p4.1`。两版 OTA SKU 均为 `waveshare-p4-nano-wifi6-db-wireless`，OTA 版本排序忽略 `+codelog`。 |
+
+当前测试镜像的 USB Serial/JTAG 默认调试、内存跟踪、视频调参和模拟云服务均关闭。C5 和 HDMI 修复均独立于这些台架选项。[无线默认配置](../../sdkconfig.waveshare_wifi.defaults) · [配网码实现](../../components/jetkvm_c5_wifi/jetkvm_c5_wifi.c) · [发布配置检查](../../tools/release_config.py)
+
+**旧镜像识别。** 本机 12 月 9 日生成的 `build-waveshare-wifi/jetkvm-mini.bin` 仍使用 packet 模式，并关闭了 HDMI 采集。12 月 10 日验证通过的是 `build-waveshare-wifi-bench/jetkvm-mini.bin`。切换正式版时应从修复后的源码重新构建，基础版本号和 SKU 均不足以识别这两项修复。
+
+### 接入屏幕与按键后的正式版验收
+
+1. 按实际面板和按键接线配置微雪板型，接入现有屏幕配网状态和菜单回调。原 Mini W 的 SW3 使用 GPIO17，微雪板已将该脚用于 C5 的 SDIO D3，按键需按实物另行映射。[板型引脚](../../components/jetkvm_board_config/include/jetkvm_board_config.h) · [菜单回调](../../main/main.c)
+2. 用正式配置在测试板验证首次配网和按键菜单重新配网。BLE 客户端连接后屏上出现随机码，断开后屏上收起；同一离线期间重新连接沿用当期码，累计输错三次触发现有换码流程，联网后再次离线配网会重新发码。核对整个过程的串口日志均无六位码。固定码和串口打印仅用于台架，屏幕与按键适配沿用现有正式版生成、显示和换码条件。[配网实现](../../components/jetkvm_c5_wifi/jetkvm_c5_wifi.c) · [配网码日志回归测试](../../components/jetkvm_c5_wifi/tests/test_setup_code_log_static.py)
+3. 在新构建目录核对正式镜像的版本与 SKU，按发布脚本执行配置和镜像检查；打包微雪 SKU 时使用 `--include-waveshare`。在实板复验 C5 双端 streaming、保存网络后的重启重连，以及接屏状态下自制桥板的 1080p30 浏览器出画。[镜像身份工具](../../tools/mini_image.py) · [发布脚本](../../tools/release_r2.sh)
+
 ## 可复用的实测结果
 
 - **网络与网页。** 第一版串口报告 `Ethernet, headless`，约 4.7 秒取得 IPv4；浏览器实际渲染了 `/welcome` 的欢迎页和首次设置入口。启用 TF 后再次启动，约 6.7 秒取得 IPv4。本轮另已确认浏览器通过 WebRTC 收到 HDMI 画面。
@@ -25,7 +49,7 @@
 
 | 功能 | 当前缺口 | 下一项改动与验收 |
 | --- | --- | --- |
-| C5 Wi-Fi、BLE 配网和热点（原 Mini W） | 有线固件停用 ESP-Hosted，无线固件启用 C5 和 Wi-Fi Remote。微雪 C5 的 slot 1 为 CLK18、CMD19、D0–D3 为 GPIO14–17、EN54。原 Mini W 的 SDIO 引脚和自动刷 C5 的 BOOT 控制不适用；微雪 GPIO7 用作 SDA。原版 BLE 配对码和热点凭据依赖本地屏。 | 先核对 C5 从机版本、SDIO 接收模式和下载连线，无线固件跳过原 Mini W 的 C5 自动刷写。设计可实际操作的无屏配网／找回入口，验证 STA、断网重连、热点进出、BLE 配对及 C5 slot 1 与 TF slot 0 并发。可参考微雪 `03_wifistation`、`08_eth2ap`。[板型定义](../../components/jetkvm_board_config/include/jetkvm_board_config.h) · [C5 启动和配网](../../components/jetkvm_c5_wifi/jetkvm_c5_wifi.c) · [原从机固件](../../components/jetkvm_c5_wifi/firmware/README.md) |
+| C5 Wi-Fi、BLE 配网和热点 | 微雪 C5 的 slot 1 为 CLK18、CMD19、D0–D3 为 GPIO14–17、EN54。GPIO7 用作桥片 SDA，微雪固件跳过原 Mini W 的 C5 自动刷写。测试版已验证 BLE 配网和 Wi-Fi 重连，正式版的屏上取码与菜单操作待接屏验收。 | 按上节验收正式配网，再验证热点进出、断网找回及 C5 slot 1 与 TF slot 0 并发。可参考微雪 `03_wifistation`、`08_eth2ap`。[板型定义](../../components/jetkvm_board_config/include/jetkvm_board_config.h) · [C5 启动和配网](../../components/jetkvm_c5_wifi/jetkvm_c5_wifi.c) · [原从机固件](../../components/jetkvm_c5_wifi/firmware/README.md) |
 | 本地屏与按键（选配） | 原板使用 SPI 屏；Mini W 还有本地菜单、热点二维码和按键交互。微雪当前有意无屏运行，屏幕能力、启动画面和状态任务均关闭。 | 若后续需要本地 UI，先确定实物 DSI 面板、背光和触摸型号，再用微雪 `06_Displaycolorbar`、`07_lvgl_demo_v9` 验证。适配状态、预览、配网和恢复流程，并保留拔屏启动回归。无屏 KVM 可先独立交付。[板级网络与显示](../../components/jetkvm_board_network/jetkvm_board_network.c) · [原屏组件](../../components/jetkvm_screen/README.md) |
 | 发布和综合负载工具 | 板型已有独立 SKU，台架构建映射已加入微雪。发布脚本默认打包原板，显式传入 `--include-waveshare` 会同时打包微雪两种 SKU；综合负载运行器按板型目录读取 `criteria.jsonc`、`known-failures.jsonc`，仓库只提供原两板目录。 | 发布前验证升级源能按两种 SKU 分发微雪镜像，并在实板分别验证同 SKU 升级。跑综合负载前补齐微雪判定文件并按实测建立阈值；直接套原板视频阈值会掩盖当前功能差异。[发布脚本](../../tools/release_r2.sh) · [发布配置测试](../../tools/tests/test_release_configuration.py) · [台架构建映射](../../tools/combined_load/runner/build.mjs) · [负载运行入口](../../tools/combined_load/runner/run.mjs) |
 
@@ -44,6 +68,6 @@
 
 ## 新对话起点
 
-沿用 `389f9c4` 的有线固件基线。若处理目标 USB，先确认走 J2 还是 P2 转接板、供电隔离和主机枚举，再按所需功能验证。P2 外接母座使用 21（D+）、23（D−）、25（GND），详细焊接与 VBUS 处理见[接线表](README.md#p2-usb-c)。若处理其他问题，可直接从上表对应项目开始。
+接入屏幕和按键时，从包含 `eb57d79` 和 `945ee84` 的微雪 Wi-Fi 源码继续，按[正式版验收步骤](#接入屏幕与按键后的正式版验收)验证。若处理有线版目标 USB，沿用 `389f9c4` 的有线基线，先确认走 J2 还是 P2 转接板、供电隔离和主机枚举。P2 外接母座使用 21（D+）、23（D−）、25（GND），详细焊接与 VBUS 处理见[接线表](README.md#p2-usb-c)。
 
 真机集成、浏览器 e2e、短版综合负载与 OTA 仍待验证。台架配置填写当次设备 URL 与被控机信息，运行器可能重刷固件或调整设备设置。[台架示例](../../tools/benches/example.env) · [测试说明](../testing.md) · [仓库规则](../../AGENTS.md)
