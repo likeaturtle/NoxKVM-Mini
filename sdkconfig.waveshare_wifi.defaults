@@ -8,8 +8,8 @@ CONFIG_ESP_HOSTED_P4_DEV_BOARD_NONE=y
 CONFIG_ESP_HOSTED_SDIO_HOST_INTERFACE=y
 CONFIG_ESP_HOSTED_SDIO_SLOT_1=y
 CONFIG_ESP_HOSTED_SDIO_4_BIT_BUS=y
-# Must match the ESP-Hosted adapter firmware on the onboard C5.
-CONFIG_ESP_HOSTED_SDIO_OPTIMIZATION_RX_MAX_SIZE=y
+# The onboard C5 sends a stream of queued SDIO packets.
+CONFIG_ESP_HOSTED_SDIO_OPTIMIZATION_RX_STREAMING_MODE=y
 # The mempool never returns freed SDIO buffers (internal DMA RAM) to the heap.
 CONFIG_ESP_HOSTED_USE_MEMPOOL=n
 # Each queued station frame holds a 1600-byte internal DMA buffer.
