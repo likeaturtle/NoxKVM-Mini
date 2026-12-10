@@ -135,7 +135,7 @@ with tempfile.TemporaryDirectory() as directory:
 static bool s_network_available;
 """ + SOURCE[start:end] + """
 int main(void) {
-    assert(JETKVM_BOARD_HAS_HDMI_CAPTURE == (!JETKVM_BOARD_WAVESHARE_NANO || JETKVM_BOARD_ETHERNET));
+    assert(JETKVM_BOARD_HAS_HDMI_CAPTURE);
     assert(TC358743_I2C_SDA == (JETKVM_BOARD_WAVESHARE_NANO ? 7 : 2));
     assert(TC358743_I2C_SCL == (JETKVM_BOARD_WAVESHARE_NANO ? 8 : 5));
     assert(TC358743_INT == (JETKVM_BOARD_WAVESHARE_NANO ? -1 : 33));

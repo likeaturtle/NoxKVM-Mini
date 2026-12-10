@@ -4,9 +4,9 @@
 
 首版目标是在浏览器中通过局域网查看被控电脑的 HDMI 画面、操作 USB 键鼠，并从 TF 卡挂载启动镜像。硬件组合为微雪 ESP32-P4-NANO-WIFI6-DB、所附原理图对应的 TC358743XBG 桥接板、15 针 CSI 排线和一根复位线。首版采用有线网络和无本地屏启动，后续再适配板载 C5 无线和可选 DSI 屏。
 
-**当前实现支持有线无屏启动和 TF 卡。** 有线版 `waveshare_ethernet` 使用固件 SKU `waveshare-p4-nano-wifi6-db-ethernet`，旧构建参数 `waveshare_nano_wifi6_db` 也指向它。无线版 `waveshare_wifi` 使用独立 SKU `waveshare-p4-nano-wifi6-db-wireless`。有线版启动时挂载 TF 卡并运行 IP101 以太网、DHCP 和 Web 服务。微雪有线版已启用 TC358743 采集，无线版仍关闭采集。两版均关闭本地屏和按键。有线版已在用户的 V1.0 桥板上验证浏览器出画。USB 键鼠和音频的被控机端行为留待下一阶段验证。桥板 I²C 空闲电压和长时间视频性能仍待实测。
+**当前实现支持有线无屏启动和 TF 卡。** 有线版 `waveshare_ethernet` 使用固件 SKU `waveshare-p4-nano-wifi6-db-ethernet`，旧构建参数 `waveshare_nano_wifi6_db` 也指向它。无线版 `waveshare_wifi` 使用独立 SKU `waveshare-p4-nano-wifi6-db-wireless`。有线版启动时挂载 TF 卡并运行 IP101 以太网、DHCP 和 Web 服务。微雪有线版和无线版均已在用户的 TC358743 V1.0 桥板上锁定 1080p30 输入，并验证浏览器出画。两版均关闭本地屏和按键。USB 键鼠和音频的被控机端行为留待下一阶段验证。桥板 I²C 空闲电压和长时间视频性能仍待实测。
 
-无线版通过 SDMMC slot 1 使用板载 C5，依赖 C5 已装兼容的 ESP-Hosted 从机固件。原 Mini W 用于自动刷写 C5 的 GPIO7 在微雪板接 I²C SDA，无线版跳过此刷写步骤。无屏首次配网和无线联机仍待实板验收。
+无线版通过 SDMMC slot 1 使用板载 C5，依赖 C5 已装兼容的 ESP-Hosted 从机固件。原 Mini W 用于自动刷写 C5 的 GPIO7 在微雪板接 I²C SDA，无线版跳过此刷写步骤。本次无屏测试固件已通过 BLE 配网，并在启用采集后自动重连已保存的 Wi-Fi。
 
 按[项目构建说明](../../README.md#build-and-flash)准备 ESP-IDF 6.0.2 并构建 Web UI，然后在项目根目录执行：
 
