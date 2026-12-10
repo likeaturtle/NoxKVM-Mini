@@ -4,7 +4,7 @@
 
 首版目标是在浏览器中通过局域网查看被控电脑的 HDMI 画面、操作 USB 键鼠，并从 TF 卡挂载启动镜像。硬件组合为微雪 ESP32-P4-NANO-WIFI6-DB、所附原理图对应的 TC358743XBG 桥接板、15 针 CSI 排线和一根复位线。首版采用有线网络和无本地屏启动，后续再适配板载 C5 无线和可选 DSI 屏。
 
-**当前实现支持有线无屏启动和 TF 卡。** 有线版 `waveshare_ethernet` 使用固件 SKU `waveshare-p4-nano-wifi6-db-ethernet`，旧构建参数 `waveshare_nano_wifi6_db` 也指向它。无线版 `waveshare_wifi` 使用独立 SKU `waveshare-p4-nano-wifi6-db-wireless`。有线版启动时挂载 TF 卡并运行 IP101 以太网、DHCP 和 Web 服务。本地屏、按键和 HDMI 采集暂未启用。USB 键鼠和音频的被控机端行为留待下一阶段验证。桥板排线、I²C 电平和视频性能仍待实测。
+**当前实现支持有线无屏启动和 TF 卡。** 有线版 `waveshare_ethernet` 使用固件 SKU `waveshare-p4-nano-wifi6-db-ethernet`，旧构建参数 `waveshare_nano_wifi6_db` 也指向它。无线版 `waveshare_wifi` 使用独立 SKU `waveshare-p4-nano-wifi6-db-wireless`。有线版启动时挂载 TF 卡并运行 IP101 以太网、DHCP 和 Web 服务。微雪有线版已启用 TC358743 采集，无线版仍关闭采集。两版均关闭本地屏和按键。有线版已在用户的 V1.0 桥板上验证浏览器出画。USB 键鼠和音频的被控机端行为留待下一阶段验证。桥板 I²C 空闲电压和长时间视频性能仍待实测。
 
 无线版通过 SDMMC slot 1 使用板载 C5，依赖 C5 已装兼容的 ESP-Hosted 从机固件。原 Mini W 用于自动刷写 C5 的 GPIO7 在微雪板接 I²C SDA，无线版跳过此刷写步骤。无屏首次配网和无线联机仍待实板验收。
 
@@ -39,6 +39,19 @@ idf.py -B build-waveshare-wifi -DJETKVM_BOARD_VARIANT=waveshare_wifi build
 - **硬件复位。** 从微雪排针 GPIO32 单独引线到桥板 `CAM_GPIO`；按图，桥板 22PIN 的 6 脚也连接此网，可在断电时确认实际焊点。GPIO32 以开漏方式拉低复位、释放后由上拉电阻拉高。只接 15 针排线时，P4 无法主动拉低复位脚。桥板 H2 的 1 脚为 INT，现驱动仅读取它作诊断，首版按可选输入处理。
 - **控制总线。** 微雪端 SCL/SDA 各经 2.2 kΩ 上拉到 3.3 V，桥板 R8/R13 各经 4.7 kΩ 接标为 `1V8` 的分压节点。首次上电先测两线空闲电压，并与 P4 和桥芯片两端的输入门限核对。图中桥片 VDDIO2 为 3.3 V，按其规格，高电平至少为 2.31 V。随后以 100 kHz、7 位地址 `0x0F` 连续读取芯片 ID，分别记录冷启动和硬复位后的结果。[东芝数据手册，第 10、18 页](https://toshiba-semicon-storage.com/info/TC358743XBG_datasheet_en_20260511.pdf?did=35655&prodName=TC358743XBG)
 - **USB 与供电。** 微雪 Type-C 用于供电、下载和 UART 日志；连接被控电脑的 HID、虚拟介质和 USB 音频走 J2 Type-A 的高速 OTG 数据线。J2 的 VBUS 接板上 5 V 输出。两端联机前，应在台架确认设备侧转接线的 VBUS 隔离或电源切换方式，避免被控电脑与开发板的两路 5 V 直接并联。微雪 `11_usb_extend_screen` 可用于核对高速设备模式。[微雪接口说明](https://docs.waveshare.net/ESP32-P4-NANO-WIFI6-DB/) · [项目 USB 设备实现](../../components/jetkvm_usb_hid/README.md)
+
+2026-12-10 有线版实测中，驱动在 GPIO7/8 读到桥片 ID，写入并回读了 256 字节 EDID。设备报告 TMDS、PLL 和同步均已锁定，检测到 1920×1080、30 Hz 输入，H.264 编码累计 1064 个 P 帧和 76 个 IDR 帧。用户确认浏览器出画。该次开机初期曾短暂显示 `tmds=0 sync=0`，约在启动第 23 秒完成 CSI 锁定。GPIO32 飞线的实际连接未确认。
+
+## HDMI 无画面时的串口检查
+
+在浏览器中打开远程画面，将被控电脑的 HDMI 输出设为 1280×720、30 Hz，观察启动日志。
+
+| 串口现象 | 如何定位 |
+| --- | --- |
+| 没有微雪板型日志或没有 `init:probe` | 核对板型和镜像，使用本次源码重新构建 `waveshare_ethernet`。旧版微雪固件会跳过采集。 |
+| `bridge bus: sda=7`、`scl=8` 后出现 `bridge address 0x0f did not acknowledge` | 先按上表核对 J3 排线、桥板供电、复位释放、27 MHz 时钟与 SDA/SCL 空闲电压。 |
+| 出现 `chip id=`、`program 256-byte EDID`，随后持续 `waiting for HDMI signal` | 控制总线已经可以读桥片。检查 EDID 写入是否报错，再检查 HDMI 信号源是否识别到显示器、HPD 和输出模式。 |
+| 出现 `csi:timings de=1280x720`，浏览器仍无图 | 桥片已读到输入时序。继续检查两条 CSI 数据线和时钟线，并记录 CSI 出帧、H.264 编码和浏览器接收统计。 |
 
 ## 固件改动
 

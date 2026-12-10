@@ -526,7 +526,7 @@ static esp_err_t direct_h264_pipeline_submit(app_ctx_t *ctx,
                                              int64_t capture_timestamp_us);
 static void direct_h264_pipeline_encode_task(void *arg);
 static void screen_preview_task(void *arg);
-#if !CONFIG_JETKVM_SCREEN_BUTTONS
+#if JETKVM_BOARD_HAS_LOCAL_SCREEN && !CONFIG_JETKVM_SCREEN_BUTTONS
 static void video_mode_button_task(void *arg);
 #endif
 static bool screen_preview_pipeline_submit(app_ctx_t *ctx,
@@ -1640,7 +1640,7 @@ static void video_metrics_begin_mode(app_ctx_t *ctx, uint16_t width, uint16_t he
     ctx->current_capture_sequence = 0;
     ctx->current_capture_timestamp_us = 0;
     jetkvm_screen_stats_t screen_stats = {0};
-    if (jetkvm_screen_get_stats(&screen_stats) == ESP_OK) {
+    if (JETKVM_BOARD_HAS_LOCAL_SCREEN && jetkvm_screen_get_stats(&screen_stats) == ESP_OK) {
         ctx->screen_preview_last_logged_applied =
             screen_stats.preview_frames_applied;
         ctx->screen_preview_last_logged_ppa_frames =
@@ -1768,7 +1768,7 @@ static void video_metrics_maybe_log(app_ctx_t *ctx)
              timing.idr_encode_count, idr_encode_avg_us, idr_encode_p50_us,
              idr_encode_p95_us, idr_encode_max_us, timing.dropped_samples);
     jetkvm_screen_stats_t screen_stats = {0};
-    if (jetkvm_screen_get_stats(&screen_stats) == ESP_OK) {
+    if (JETKVM_BOARD_HAS_LOCAL_SCREEN && jetkvm_screen_get_stats(&screen_stats) == ESP_OK) {
         uint32_t delta_applied = screen_stats.preview_frames_applied -
                                  ctx->screen_preview_last_logged_applied;
         uint32_t preview_fps_x100 = video_rate_x100(delta_applied, elapsed_us);
@@ -2829,7 +2829,7 @@ static void screen_preview_task(void *arg)
     }
 }
 
-#if !CONFIG_JETKVM_SCREEN_BUTTONS
+#if JETKVM_BOARD_HAS_LOCAL_SCREEN && !CONFIG_JETKVM_SCREEN_BUTTONS
 static void video_mode_button_task(void *arg)
 {
     app_ctx_t *ctx = (app_ctx_t *)arg;
@@ -2871,7 +2871,7 @@ static void video_mode_button_task(void *arg)
         vTaskDelay(pdMS_TO_TICKS(VIDEO_MODE_BUTTON_POLL_MS));
     }
 }
-#endif /* !CONFIG_JETKVM_SCREEN_BUTTONS */
+#endif
 
 static esp_err_t screen_preview_pipeline_drain(app_ctx_t *ctx,
                                                uint32_t timeout_ms)
@@ -5114,6 +5114,12 @@ static bool hdmi_health_check(app_ctx_t *ctx, hdmi_health_t *health,
     return true;
 }
 
+static bool video_preview_requested(bool manual_preview)
+{
+    return JETKVM_BOARD_HAS_LOCAL_SCREEN &&
+           (manual_preview || !__atomic_load_n(&s_network_available, __ATOMIC_ACQUIRE));
+}
+
 static void hdmi_capture_task(void *arg)
 {
     (void)arg;
@@ -5140,8 +5146,7 @@ static void hdmi_capture_task(void *arg)
     ctx.direct_h264_ready_index = DIRECT_H264_INVALID_INDEX;
     ctx.direct_h264_encoding_index = DIRECT_H264_INVALID_INDEX;
     bool manual_preview = VIDEO_MODE_DEFAULT_PREVIEW_ONLY != 0;
-    ctx.preview_only_active = manual_preview || !__atomic_load_n(
-        &s_network_available, __ATOMIC_ACQUIRE);
+    ctx.preview_only_active = video_preview_requested(manual_preview);
     __atomic_store_n(&ctx.preview_only_requested,
                      manual_preview, __ATOMIC_RELEASE);
     ctx.use_driver_backup = HDMI_DEBUG_USE_DRIVER_BACKUP;
@@ -5155,14 +5160,16 @@ static void hdmi_capture_task(void *arg)
 
     h264_hw_enable_clock();
     ESP_LOGI(TAG, "h264hw: clock ready; encoder follows detected HDMI mode");
-    ctx.screen_preview_queue = xQueueCreate(1, sizeof(screen_preview_job_t));
-    ESP_ERROR_CHECK(ctx.screen_preview_queue != NULL ? ESP_OK : ESP_ERR_NO_MEM);
-    BaseType_t preview_task_created = xTaskCreatePinnedToCoreWithCaps(
-        screen_preview_task, "screen_preview", SCREEN_PREVIEW_TASK_STACK,
-        &ctx, tskIDLE_PRIORITY + 2, &ctx.screen_preview_task, 0,
-        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    ESP_ERROR_CHECK(preview_task_created == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
-#if !CONFIG_JETKVM_SCREEN_BUTTONS
+    if (JETKVM_BOARD_HAS_LOCAL_SCREEN) {
+        ctx.screen_preview_queue = xQueueCreate(1, sizeof(screen_preview_job_t));
+        ESP_ERROR_CHECK(ctx.screen_preview_queue != NULL ? ESP_OK : ESP_ERR_NO_MEM);
+        BaseType_t preview_task_created = xTaskCreatePinnedToCoreWithCaps(
+            screen_preview_task, "screen_preview", SCREEN_PREVIEW_TASK_STACK,
+            &ctx, tskIDLE_PRIORITY + 2, &ctx.screen_preview_task, 0,
+            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        ESP_ERROR_CHECK(preview_task_created == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
+    }
+#if JETKVM_BOARD_HAS_LOCAL_SCREEN && !CONFIG_JETKVM_SCREEN_BUTTONS
     BaseType_t button_task_created = xTaskCreatePinnedToCore(
         video_mode_button_task, "video_mode_button",
         VIDEO_MODE_BUTTON_TASK_STACK, &ctx, tskIDLE_PRIORITY + 1, NULL, 0);
@@ -5285,9 +5292,8 @@ static void hdmi_capture_task(void *arg)
             vTaskDelay(pdMS_TO_TICKS(50));
             continue;
         }
-        bool requested_preview = __atomic_load_n(
-            &ctx.preview_only_requested, __ATOMIC_ACQUIRE) ||
-            !__atomic_load_n(&s_network_available, __ATOMIC_ACQUIRE);
+        bool requested_preview = video_preview_requested(__atomic_load_n(
+            &ctx.preview_only_requested, __ATOMIC_ACQUIRE));
         if (requested_preview != ctx.preview_only_active) {
             if (ctx.cam) {
                 hdmi_stream_stop(&ctx);

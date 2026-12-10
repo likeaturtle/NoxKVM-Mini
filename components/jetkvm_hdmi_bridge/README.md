@@ -9,9 +9,11 @@ This component drives the TC358743 HDMI-to-CSI-2 bridge (reset, I²C, PLL, CSI, 
 | G5 `RESETN` | GPIO32 | 10 kΩ to `ESP_3V3` |
 | B3 `INT` | GPIO33 | none |
 
-The I²C address is `0x0f` at 100 kHz. If it does not acknowledge, the driver scans the bus and logs what it finds.
+The I²C address is `0x0f` at 100 kHz. On the original Mini boards, if it does not acknowledge, the driver scans the bus and logs what it finds.
 
 The 27 MHz oscillator X4 drives `REFCLK` and is powered from the same net as P4 `VDD_O3` and `VDD_MIPI_DPHY`. Firmware enables P4 LDO channel 3 at 2.5 V with `RESETN` low and releases reset only after the oscillator settles. 2.5 V suits both the oscillator (1.8–3.3 V) and the D-PHY. The bridge's own rails are separate.
+
+On the Waveshare ESP32-P4-NANO-WIFI6-DB, the 15-pin J3 camera connector carries SDA on GPIO7 and SCL on GPIO8. The driver probes only the bridge address on this shared bus. GPIO32 drives RESETN open-drain through a separate lead to CAM_GPIO. INT is unwired. The adapter supplies its own oscillator and LDO3 supplies the P4 D-PHY. See the [adapter wiring](../../docs/esp32-p4-nano-wifi6-db/README.md#硬件连接).
 
 Each HDMI pair runs from the connector through its own common-mode filter (L8 to L11) to the bridge, with no mux.
 

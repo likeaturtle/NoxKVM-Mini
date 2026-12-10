@@ -2,7 +2,7 @@
  *
  * Component-private: only jetkvm_hdmi_bridge.c and the capture code in
  * jetkvm_video.c, which sequences a few register writes itself, include this
- * header.  It holds the bridge's I2C and GPIO wiring, its register
+ * header.  It holds the bridge's I2C parameters, its register
  * addresses, and their bit masks.  Do not renumber or "clean up" values
  * here; they describe fixed hardware. */
 
@@ -10,14 +10,10 @@
 #define TC358743_REGS_H
 
 #define TC358743_I2C_PORT           I2C_NUM_0
-#define TC358743_I2C_SDA            2
-#define TC358743_I2C_SCL            5
-#define TC358743_RST                32
-#define TC358743_INT                33
 #define TC358743_I2C_ADDR           0x0f
 #define TC358743_I2C_SPEED_HZ       (100 * 1000)
 
-/* VDD_O3 powers both ESP32-P4 VDD_MIPI_DPHY and the board's 27 MHz
+/* VDD_O3 powers both ESP32-P4 VDD_MIPI_DPHY and the original Mini's 27 MHz
  * TC358743 reference oscillator. The oscillator accepts 1.8--3.3 V; 2.5 V
  * also supplies the P4 MIPI D-PHY at its required voltage. */
 #define JETKVM_MIPI_LDO_CHAN_ID     3

@@ -1,9 +1,10 @@
 /* TC358743 HDMI -> MIPI-CSI bridge driver.
  *
  * See include/jetkvm_hdmi_bridge.h for the ownership and concurrency
- * contract. Board wiring and register definitions live in tc358743_regs.h. */
+ * contract. */
 
 #include "jetkvm_hdmi_bridge.h"
+#include "jetkvm_board_config.h"
 #include "tc358743_regs.h"
 
 #include <inttypes.h>
@@ -211,15 +212,26 @@ esp_err_t p4_edid_submit_async_locked(jetkvm_video_edid_preset_t preset)
                      __ATOMIC_RELEASE);
     return ESP_OK;
 }
+static int tc_int_level(void)
+{
+#if TC358743_INT >= 0
+    return gpio_get_level(TC358743_INT);
+#else
+    return -1;
+#endif
+}
+
 void tc_gpio_init(void)
 {
     gpio_config_t rst_cfg = {
         .pin_bit_mask = 1ULL << TC358743_RST,
-        .mode = GPIO_MODE_INPUT_OUTPUT,
+        .mode = TC358743_RST_MODE,
         .pull_up_en = GPIO_PULLUP_DISABLE,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_DISABLE,
     };
+    ESP_ERROR_CHECK(gpio_config(&rst_cfg));
+#if TC358743_INT >= 0
     gpio_config_t int_cfg = {
         .pin_bit_mask = 1ULL << TC358743_INT,
         .mode = GPIO_MODE_INPUT,
@@ -227,11 +239,11 @@ void tc_gpio_init(void)
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_DISABLE,
     };
-    ESP_ERROR_CHECK(gpio_config(&rst_cfg));
     ESP_ERROR_CHECK(gpio_config(&int_cfg));
+#endif
 
     /*
-     * The board powers the external 27 MHz oscillator from ESP32-P4 VDD_O3.
+     * On the original Mini, VDD_O3 also powers the 27 MHz oscillator.
      * Keep RESETN asserted while LDO3 and the oscillator settle; the bridge
      * requires REFCLK before it can answer its control interface.
      */
@@ -248,17 +260,17 @@ void tc_gpio_init(void)
 
 void tc_hw_reset(jetkvm_hdmi_bridge_t *ctx)
 {
-    ESP_LOGI(ctx->log_tag, "TC reference clock supply ready: LDO_VO3=%d mV",
+    ESP_LOGI(ctx->log_tag, "MIPI PHY supply ready: LDO_VO3=%d mV",
              JETKVM_MIPI_LDO_VOLTAGE_MV);
     ESP_LOGI(ctx->log_tag, "reset bridge rst=%d int=%d", TC358743_RST, TC358743_INT);
     ESP_ERROR_CHECK(gpio_set_level(TC358743_RST, 0));
     vTaskDelay(pdMS_TO_TICKS(20));
     ESP_LOGI(ctx->log_tag, "bridge reset asserted: rst_level=%d int_level=%d",
-             gpio_get_level(TC358743_RST), gpio_get_level(TC358743_INT));
+             gpio_get_level(TC358743_RST), tc_int_level());
     ESP_ERROR_CHECK(gpio_set_level(TC358743_RST, 1));
     vTaskDelay(pdMS_TO_TICKS(50));
     ESP_LOGI(ctx->log_tag, "bridge reset released: rst_level=%d int_level=%d",
-             gpio_get_level(TC358743_RST), gpio_get_level(TC358743_INT));
+             gpio_get_level(TC358743_RST), tc_int_level());
 }
 
 void tc_i2c_init(jetkvm_hdmi_bridge_t *ctx)
@@ -380,9 +392,11 @@ esp_err_t tc_probe_chip(jetkvm_hdmi_bridge_t *ctx)
     esp_err_t address_probe =
         i2c_master_probe(ctx->i2c_bus, TC358743_I2C_ADDR, 100);
     if (address_probe != ESP_OK) {
-        unsigned found = 0;
         ESP_LOGW(ctx->log_tag, "bridge address 0x%02x did not acknowledge: %s",
                  TC358743_I2C_ADDR, esp_err_to_name(address_probe));
+        /* Other devices share the camera bus on the Waveshare board. */
+#if !JETKVM_BOARD_WAVESHARE_NANO
+        unsigned found = 0;
         for (uint16_t address = 0x08; address <= 0x77; ++address) {
             if (address == TC358743_I2C_ADDR) {
                 continue;
@@ -396,13 +410,14 @@ esp_err_t tc_probe_chip(jetkvm_hdmi_bridge_t *ctx)
         if (found == 0) {
             ESP_LOGW(ctx->log_tag, "no I2C device acknowledged on the configured bus");
         }
+#endif
         return address_probe;
     }
 
     uint32_t chipid = 0;
     ESP_RETURN_ON_ERROR(tc_read_reg(ctx, CHIPID, 2, &chipid), ctx->log_tag, "chip id read failed");
     ESP_LOGI(ctx->log_tag, "chip id=0x%02" PRIx32 " rev=0x%02" PRIx32 " int=%d",
-             (chipid & MASK_CHIPID) >> 8, chipid & MASK_REVID, gpio_get_level(TC358743_INT));
+             (chipid & MASK_CHIPID) >> 8, chipid & MASK_REVID, tc_int_level());
     return ESP_OK;
 }
 

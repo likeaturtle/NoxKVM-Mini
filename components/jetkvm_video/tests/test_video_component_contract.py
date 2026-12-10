@@ -2,6 +2,8 @@
 """Guard the concurrency and ownership boundaries of jetkvm_video."""
 
 from pathlib import Path
+import subprocess
+import tempfile
 
 
 COMPONENT = Path(__file__).resolve().parents[1]
@@ -80,7 +82,7 @@ require("jetkvm_video_set_sleep_after_seconds", MAIN)
 require("void jetkvm_video_set_network_available(bool available)", HEADER)
 require("jetkvm_video_set_network_available(link_up);", BOARD_NETWORK)
 require("manual_preview || !__atomic_load_n(")
-require("&s_network_available, __ATOMIC_ACQUIRE);")
+require("ctx.preview_only_active = video_preview_requested(manual_preview);")
 
 # With Ethernet link available, boot into H.264 capture mode so the local
 # display retains the generated KVM UI. After an encode, the source must go
@@ -120,5 +122,36 @@ preview_task = SOURCE[preview_start:preview_end]
 assert preview_task.index("jetkvm_screen_preview_submit_ouyy_evyy(") < \
     preview_task.index("csi_release_consumed_buffer(ctx, "
                        "job.capture_buffer_index)")
+
+start = SOURCE.index("static bool video_preview_requested(")
+end = SOURCE.index("\n}", start) + 2
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory)
+    (path / "board.c").write_text("""
+#include <assert.h>
+#include <stdbool.h>
+#include "jetkvm_board_config.h"
+
+static bool s_network_available;
+""" + SOURCE[start:end] + """
+int main(void) {
+    assert(JETKVM_BOARD_HAS_HDMI_CAPTURE == (!JETKVM_BOARD_WAVESHARE_NANO || JETKVM_BOARD_ETHERNET));
+    assert(TC358743_I2C_SDA == (JETKVM_BOARD_WAVESHARE_NANO ? 7 : 2));
+    assert(TC358743_I2C_SCL == (JETKVM_BOARD_WAVESHARE_NANO ? 8 : 5));
+    assert(TC358743_INT == (JETKVM_BOARD_WAVESHARE_NANO ? -1 : 33));
+    assert(TC358743_RST == 32);
+    assert(video_preview_requested(false) == !JETKVM_BOARD_WAVESHARE_NANO);
+    s_network_available = true;
+    assert(!video_preview_requested(false));
+    assert(video_preview_requested(true) == !JETKVM_BOARD_WAVESHARE_NANO);
+}
+""")
+    for wifi, waveshare in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        subprocess.run(["cc", "-std=c11", "-Wall", "-Werror",
+                        "-I", str(ROOT / "components/jetkvm_board_config/include"),
+                        f"-DJETKVM_BOARD_WIFI={wifi}", f"-DJETKVM_BOARD_ETHERNET={1 - wifi}",
+                        f"-DJETKVM_BOARD_WAVESHARE_NANO={waveshare}", str(path / "board.c"),
+                        "-o", str(path / "board")], check=True)
+        subprocess.run([str(path / "board")], check=True)
 
 print("jetkvm_video component contract: ok")
