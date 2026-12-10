@@ -12,6 +12,7 @@ Firmware for the JetKVM Mini, a KVM-over-IP device built on the ESP32-P4.
 [Hardware](#hardware) &bull;
 [Build](#build-and-flash) &bull;
 [微雪板烧录指南](#waveshare-flash) &bull;
+[微雪板无线配网](#waveshare-wifi-setup) &bull;
 [Testing](docs/testing.md) &bull;
 [Security](SECURITY.md)
 
@@ -97,6 +98,27 @@ idf.py -B build-waveshare-wifi -p /dev/cu.usbmodemXXXX flash monitor
 **查看有线版 IP。** 将网线接入启用了 DHCP 的网络，在串口日志中找到 `ETH Got IP:` 后的设备 IP，然后在同一局域网的浏览器中打开该地址。
 
 微雪有线版已在 TC358743 V1.0 桥板上验证 1080p30 输入和浏览器出画。板载 Type-C 用于供电和串口，目标 USB 走 J2 或 P2。接线、USB 媒体排查和实测进度见[微雪硬件指南](docs/esp32-p4-nano-wifi6-db/README.md)与[交接文档](docs/esp32-p4-nano-wifi6-db/HANDOFF.md)。
+
+<a id="waveshare-wifi-setup"></a>
+
+### 微雪 Wi-Fi 版首次配网（蓝牙 BLE）
+
+**先确认六位配网码从哪里取。** 当前微雪板采用无屏配置。无屏台架可用带 `+codelog` 后缀的测试固件，它在 Type-C 串口的 `Wi-Fi setup code:` 后打印固定码 `246810`。若有该测试固件，可直接按下方步骤配网；从源码构建时使用独立目录：
+
+```sh
+idf.py -B build-waveshare-wifi-bench -DJETKVM_BOARD_VARIANT=waveshare_wifi -DJETKVM_WIFI_SETUP_LOG_CODE=1 build
+idf.py -B build-waveshare-wifi-bench -p /dev/cu.usbmodemXXXX flash monitor
+```
+
+正式固件生成随机六位码，仅在配网客户端通过 BLE 连接后显示在设备本地屏幕上，串口不会输出该码。微雪正式版首次配网的屏上取码入口待屏幕适配后可用。已有 Wi-Fi 凭据的设备会自动尝试重连。[测试版与正式版的配网差异](docs/esp32-p4-nano-wifi6-db/HANDOFF.md#微雪-wi-fi-测试版与正式版)
+
+1. 接好 C5 外接天线，打开电脑蓝牙，将开发板放在电脑旁。首次启动后，在串口找到 `Wi-Fi setup: connect to BLE device JetKVM_XXXXXX`，记下实际设备名。
+2. 用 Mac 或 PC 上支持 Web Bluetooth 的 Chrome 打开配网页，点击 **Connect to device**，在浏览器弹出的列表中选择与串口同名的设备。无需先在系统蓝牙设置里配对。[打开 JetKVM 无线配网页](https://jetkvm.com/wireless)
+3. 按提示输入六位配网码，再选择要加入的 Wi-Fi 并输入路由器密码。串口出现 `Wi-Fi connected: <IP> gateway ...` 后，在同一局域网用浏览器打开 `http://<IP>/` 进入 KVM 主界面。
+
+若网页一直停在 **Connecting**，先核对天线连接、将板子移近电脑，再刷新页面重试。串口反复出现 `supervision timeout` 表示 BLE 连接超时，此时应先排查蓝牙链路。
+
+**自建配网页（可选）。** 可以自行实现静态网页，在 Mac 的 `localhost` 使用，或部署到自己的 HTTPS 域名。由用户点击授权 Web Bluetooth，页面通过 BLE 与设备建立乐鑫 Security 1 会话，再发送 Wi-Fi 凭据并查询入网状态。页面提示用户输入设备提供的六位码，沿用固件的生成与换码规则。仓库中的 Python 客户端可作为协议参考。[BLE 配网客户端](tools/e2e/ble_setup_client.py) · [Web Bluetooth 浏览器要求](https://developer.chrome.com/docs/capabilities/bluetooth)
 
 ## Tests
 
