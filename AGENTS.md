@@ -1,3 +1,15 @@
+# 板型称呼
+
+在提示词、文档和交接记录中，按硬件来源理解以下称呼：
+
+| 称呼 | 指代的硬件 |
+| --- | --- |
+| 原板 | JetKVM 官方的 JetKVM Mini（有线版）和 JetKVM Mini W（Wi-Fi 版）。 |
+| 微雪板 | 微雪 ESP32-P4-NANO-WIFI6-DB 开发板。有线或 Wi-Fi 指该板所用的固件。 |
+| 衍生板 | 本项目以微雪板为原型，调整原理图并重新设计 PCB 的自制开发板。有线和 Wi-Fi 是同一 PCB 的两种装配。 |
+
+涉及引脚、固件或实测结果时，用“板型 + 网络版本”指明对象，例如“原板 Wi-Fi 版”“微雪板有线版”“衍生板 Wi-Fi 版”。当前可用的构建参数见[硬件板型表](docs/hardware-variants.md)。
+
 # PR Rules
 
 - **Small, focused PRs:** one change per PR, no drive-by refactors.

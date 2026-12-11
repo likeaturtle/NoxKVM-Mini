@@ -32,11 +32,11 @@ The built-in installer disc is an ISO generated at build time by `builtin_instal
 
 ## Card insertion and removal
 
-GPIO45 is the card-detect switch, low with a card present. The `tf_detect` task polls it every 250 ms and acts when two readings agree (`tf_detect_contract.c`).
+On the original Mini boards, GPIO45 reads the socket switch, low with a card present. The `tf_detect` task polls it every 250 ms and acts when two readings agree (`tf_detect_contract.c`). On both Waveshare builds GPIO45 controls card power. Their detection task polls an initialized card with CMD13 about once a second, removes it after two consecutive failures, and retries an empty slot about every five seconds.
 
 - An inserted card gets the same power reset and mount as at boot. A card without a mountable filesystem is reported as such, and the UI offers to format it.
 - A removed card, under the storage mutex, closes the image mounted from it, ends any upload or download (the next write fails with `ESP_ERR_NOT_FOUND`), and unmounts the filesystem. Open files are dropped without writing, because the slot may already hold another card. HTTP and built-in mounts stay.
-- A card command to an empty slot fails at once with `ESP_ERR_NOT_FOUND`, after a second reading 20 ms later agrees, so a transfer ends before the `tf_detect` task counts the removal. A write waits at most 3 s for each event of its transaction. A card that loses its supply mid-write still answers with state PRG, so that wait sets how long the transfer takes to fail.
+- On boards with a detect switch, a second empty reading 20 ms after the first makes the command return `ESP_ERR_NOT_FOUND`. The Waveshare transaction callback sends the command directly to the controller. Checking presence there would reject initialization before a card object exists and recursively issue CMD13 once a card is registered. Both paths cap single- and multi-block write event timeouts at 3 s.
 - `getStorageState` reports `cardGeneration`, which advances on each removal, so the UI can detect a swap between polls. Bench builds (`JETKVM_MOCK_CLOUD_JWKS_URL`) add `testTfCardOut` to simulate removal.
 
 ## Constraints

@@ -1,5 +1,7 @@
 # Hardware variants
 
+中文提示词中的“原板”“微雪板”“衍生板”按硬件来源区分；下表的构建参数适用于目前已有固件目标的原板和微雪板。[板型称呼](../AGENTS.md#板型称呼)
+
 Select a board at configure time with `-DJETKVM_BOARD_VARIANT=<variant>`. Each application image carries its own SKU for update checks.
 
 | Hardware and network | Variant | Build directory | Firmware SKU |
@@ -14,6 +16,10 @@ The previous `waveshare_nano_wifi6_db` option selects Waveshare Ethernet and bui
 Waveshare Ethernet has captured 1080p30 HDMI through the TC358743 on J3 and displayed it in the browser. Waveshare Wi-Fi has also captured 1080p30 from the same adapter and displayed it in the browser. The onboard Type-C port provides power and UART. J2 and P2 expose the same target-facing USB data pair. See the [P2 wiring and VBUS isolation notes](esp32-p4-nano-wifi6-db/README.md#p2-usb-c).
 
 ## Pins
+
+The planned custom PCB uses the same integrated TC358743, ST7789P3 display, two buttons and switchless TF socket for both builds. The Ethernet assembly leaves the C5 footprint empty. The Wi-Fi assembly adds the C5 with boot straps for ROM flashing by the P4. Both custom firmware targets still need implementation. See the [custom board pin assignments and bring-up checklist](esp32-p4-nano-wifi6-db/CUSTOM_BOARD_CHECKLIST.md).
+
+### Original Mini boards
 
 | Function | Ethernet board | Wi-Fi board |
 | --- | --- | --- |
