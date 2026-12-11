@@ -17,9 +17,9 @@ idf.py -B build-waveshare-wifi -DJETKVM_BOARD_VARIANT=waveshare_wifi build
 
 检查应用镜像身份可执行 `python3 tools/mini_image.py <构建目录>/jetkvm-mini.bin`，输出版本号和 SKU。有线配置使用 QIO Flash、200 MHz PSRAM 和 WARN 级引导日志。12 月 10 日实测的有线 HDMI 应用镜像为 4,315,632 字节，在 6 MiB OTA 槽内余 31%。有线版首次整片烧录使用 `build-waveshare-ethernet/jetkvm-mini-full.bin`，起始地址为 `0x0`。镜像校验与主机启动路径测试已通过。
 
-**合入上游前的实板验证。** 固件 `0.5.0-p4.1` 已在 ESP32-P4 v3.2、16 MB Flash、32 MB PSRAM 的微雪板上启动。串口报告有线无屏模式，启动约 4.7 秒后通过 DHCP 取得 IPv4 地址，浏览器成功加载 JetKVM 首次设置页面（`/welcome`）。首个有线无屏版本曾在 TF 服务未初始化时报告虚拟介质状态读取失败。本次启用 TF 后，实板以 4 位、40 MHz 挂载了容量 31,914,983,424 字节的卡，镜像目录为 `/sdcard/jetkvm/images`。局域网请求 `GET /storage/space` 返回 31,757,516,800 字节可用空间，`GET /storage/files` 返回 HTTP 200。实体卡热拔插、USB 主机从镜像启动、首次设置持久化和网线重连仍待验证。
+**合入上游前的实板验证。** 固件 `0.5.0-p4.1` 已在 ESP32-P4 v3.2、16 MB Flash、32 MB PSRAM 的微雪板上启动。串口报告有线无屏模式，启动约 4.7 秒后通过 DHCP 取得 IPv4 地址，浏览器成功加载 JetKVM 首次设置页面（`/welcome`）。首个有线无屏版本曾在 TF 服务未初始化时报告虚拟介质状态读取失败。本次启用 TF 后，实板以 4 位、40 MHz 挂载了容量 31,914,983,424 字节的卡，镜像目录为 `/sdcard/jetkvm/images`。局域网请求 `GET /storage/space` 返回 31,757,516,800 字节可用空间，`GET /storage/files` 返回 HTTP 200。USB 主机从镜像启动、首次设置持久化和网线重连仍待验证。
 
-**合并后的 TF 复验。** 12 月 11 日的修正 `b29ef72` 使微雪版在独立检测任务里使用 CMD13，并保留单块和多块写入的每事件 3 秒超时上限。GPIO45 仍用于卡供电。两版需用包含修正的源码重建，分别验证带卡开机、空槽后插卡、传输中拔卡和再次插卡。[合并及验证记录](HANDOFF.md#upstream-tf)
+**合并后的 TF 复验。** 12 月 11 日的修正 `b29ef72` 使微雪版在独立检测任务里使用 CMD13，并保留单块和多块写入的每事件 3 秒超时上限。GPIO45 仍用于卡供电。微雪板有线版已实测空闲拔卡和上传中拔卡。两次插回原卡后均自动挂载并可再次上传。上传中拔卡会返回写入错误，本次留下的零字节 `.incomplete` 文件可在重插后删除。两版仍待验证带卡冷启动和空槽启动后插卡，微雪板 Wi-Fi 版另待复测上述热插拔流程。[合并及验证记录](HANDOFF.md#upstream-tf)
 
 仅验证无外设启动时，保留网线和 Type-C 串口，拔下屏幕、TF 卡、采集桥与目标 USB。用 `idf.py -B build-waveshare-ethernet -p <串口> flash monitor` 写入后，核对串口板型日志和 `ETH Got IP` 地址。在同一局域网从浏览器打开该 IP，完成网页首次设置并重启，确认设置保留；拔插网线后再验证网页可达。
 

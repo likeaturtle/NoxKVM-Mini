@@ -6,7 +6,7 @@
 | --- | --- |
 | upstream Mini W | 复用 SDIO ROM 首刷、启动校验、SPI 屏和双键菜单。自制板的 GPIO 分配见下表。 |
 | 微雪移植基线 `e7bb5df` 至 `80898f4` | 沿用已在微雪板验证的 C5 总线、TF 槽位、桥片控制总线和双通道 CSI。原型实测为 P4 v3.2、16 MB Flash、32 MB PSRAM，两种微雪固件均曾通过外接 V1.0 桥板在浏览器显示 1080p30 输入。 |
-| 12 月 11 日合并 `d856aee`，纳入 upstream 至 `b602865` | EDID 标识、HDMI 源检测、Wi-Fi 重连、IP101 组播过滤和 USB HID 的更新均可沿用本表接线。TF 修正 `b29ef72` 适配了无独立检卡线的卡座，驱动已通过四种板型配置的交叉编译，热插拔待实测。[合并与 TF 验证记录](HANDOFF.md#upstream-tf) |
+| 12 月 11 日合并 `d856aee`，纳入 upstream 至 `b602865` | EDID 标识、HDMI 源检测、Wi-Fi 重连、IP101 组播过滤和 USB HID 的更新均可沿用本表接线。TF 修正 `b29ef72` 适配了无独立检卡线的卡座，驱动已通过四种板型配置的交叉编译。微雪板有线版已实测空闲热插拔及写入中拔卡后的恢复，微雪板 Wi-Fi 版和衍生板两种装配仍待实测。[合并与 TF 验证记录](HANDOFF.md#upstream-tf) |
 
 依据见[微雪主板原理图第 3 页](https://github.com/waveshareteam/ESP32-P4-NANO-WIFI6-DB/blob/main/hardware/schematics/ESP32-P4-NANO-WIFI6-DB.pdf)、[V1.0 桥板原理图](tc358743-schematic.png)、[upstream 原板引脚表](https://github.com/jetkvm/mini/blob/3fbf732/docs/hardware-variants.md)和[微雪实板记录](HANDOFF.md)。
 

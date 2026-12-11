@@ -97,7 +97,7 @@ idf.py -B build-waveshare-wifi -p /dev/cu.usbmodemXXXX flash monitor
 
 **查看有线版 IP。** 将网线接入启用了 DHCP 的网络，在串口日志中找到 `ETH Got IP:` 后的设备 IP，然后在同一局域网的浏览器中打开该地址。
 
-微雪开发板的有线和 Wi-Fi 固件目前都以无屏方式启动。两版均在 TC358743 V1.0 外接桥板上验证了 1080p30 输入和浏览器出画。板载 Type-C 用于供电和串口，目标 USB 走 J2 或 P2。12 月 11 日合入上游后，提交 `b29ef72` 修正了微雪 TF 检卡路径，带卡冷启动和热插拔仍待两版实测。[微雪硬件指南](docs/esp32-p4-nano-wifi6-db/README.md) · [交接与验证记录](docs/esp32-p4-nano-wifi6-db/HANDOFF.md)
+微雪开发板的有线和 Wi-Fi 固件目前都以无屏方式启动。两版均在 TC358743 V1.0 外接桥板上验证了 1080p30 输入和浏览器出画。板载 Type-C 用于供电和串口，目标 USB 走 J2 或 P2。12 月 11 日合入上游后，提交 `b29ef72` 修正了微雪 TF 检卡路径，微雪板有线版已通过空闲热插拔和上传中拔卡后的写入恢复测试。两版的带卡冷启动及微雪板 Wi-Fi 版的热插拔仍待实测。[微雪硬件指南](docs/esp32-p4-nano-wifi6-db/README.md) · [交接与验证记录](docs/esp32-p4-nano-wifi6-db/HANDOFF.md)
 
 自制衍生板规划为一张 PCB、两种装配，均集成 TC358743、240×240 SPI 屏和两枚菜单键。有线版留空 C5 并使用 IP101，Wi-Fi 版装 C5 并预留 P4 经 SDIO 自动首刷的电路。两种自制板的专用固件和实板验收仍待完成。[自制板硬件调整清单](docs/esp32-p4-nano-wifi6-db/CUSTOM_BOARD_CHECKLIST.md)
 

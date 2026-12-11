@@ -14,7 +14,7 @@
 | 有线构建 | `waveshare_ethernet` → `build-waveshare-ethernet/`，OTA SKU 为 `waveshare-p4-nano-wifi6-db-ethernet`。旧选项 `waveshare_nano_wifi6_db` 兼容。 |
 | 无线构建 | `waveshare_wifi` → `build-waveshare-wifi/`，SKU 为 `waveshare-p4-nano-wifi6-db-wireless`。两版共用 ESP-IDF 6.0.2、仓库补丁和 Web UI。命令见[移植方案](README.md)。 |
 | 实板与镜像 | P4 v3.2，16 MB Flash，32 MB PSRAM 实测 200 MHz。12 月 10 日通过串口在 `ota_0`（`0x10000`）写入有线应用并校验通过。版本字符串沿用 `0.5.0-p4.1`，可用启动日志中的 ELF SHA256 前缀 `65aa79c67` 区分旧版 `d4497dbc9`。应用 4,315,632 字节，6 MiB OTA 槽余 31%。 |
-| 台架 | 上次 Type-C 串口为 `/dev/cu.usbmodem5CF71854461`，网口 DHCP 地址为 `192.168.66.254`。重新接板后以串口 `ETH Got IP` 为准。Type-C 用于调试，J2 Type-A 和 P2 引出同一组目标 USB 数据线。 |
+| 台架 | 上次 Type-C 串口为 `/dev/cu.usbmodem5CF71854461`，12 月 10 日网口 DHCP 地址为 `192.168.66.254`，12 月 11 日微雪板有线版 TF 复验地址为 `192.168.66.217`。重新接板后以串口 `ETH Got IP` 为准。Type-C 用于调试，J2 Type-A 和 P2 引出同一组目标 USB 数据线。 |
 | 硬件资料 | 本机微雪例程目录为 `/Users/fujd/Desktop/ESP32-P4-NANO-WIFI6-DB/examples/esp_idf/`。用户指定的 TC358743XBG 桥板有 15、20、22 针座，当前方案用 15PIN。逐针接线和复位方案见[移植方案](README.md)与[用户提供的桥板原理图](tc358743-schematic.png)。 |
 
 <a id="upstream-tf"></a>
@@ -25,7 +25,19 @@
 
 **需随构建带入的 TF 修正。** `e21d320` 在每条 SD 命令前检查卡是否存在。原 Mini 读独立检测脚，微雪版则用 CMD13：初始化阶段还没有可查询的卡对象，登记卡对象后 CMD13 又会进入同一事务回调。修正提交 `b29ef72` 将事务前检卡限定到有检测脚的板型。微雪两版继续独立轮询 CMD13，GPIO45 保持低有效卡电源使能，写入保留每事件 3 秒超时上限。[TF 驱动](../../components/jetkvm_virtual_media/jetkvm_virtual_media.c)
 
-**验证范围。** 新增回归检查修正前失败、修正后通过，虚拟介质主机测试通过。已按原 Mini 和微雪的有线、Wi-Fi 四种配置交叉编译 TF 驱动。完整固件重建、刷板和合并后的 TF 实测待完成；12 月 10 日的实板结果对应合并前的镜像。[回归检查](../../components/jetkvm_virtual_media/tests/test_exfat_direct_io.py) · [主机测试入口](../../components/jetkvm_virtual_media/tests/run_static_test.sh)
+**验证范围。** 新增回归检查修正前失败、修正后通过，虚拟介质主机测试通过。已按原 Mini 和微雪的有线、Wi-Fi 四种配置交叉编译 TF 驱动。12 月 11 日在微雪板有线版复验时再次运行了检卡回归脚本，两种检卡路径均通过。[回归检查](../../components/jetkvm_virtual_media/tests/test_exfat_direct_io.py) · [主机测试入口](../../components/jetkvm_virtual_media/tests/run_static_test.sh)
+
+### 微雪板有线版 TF 实测（2026-12-11）
+
+设备 `192.168.66.217` 报告 SKU 为 `waveshare-p4-nano-wifi6-db-ethernet`，固件版本为 `0.5.0-p4.1`。诊断包中的 ELF SHA-256 与本地 `build-waveshare-ethernet/jetkvm-mini.elf` 一致，均为 `b42dc4f428007e609851d8b38bddd46f57783d80ef6320f897f6966cf19ce8f3`。测试从设备已通电且卡已挂载的状态开始。
+
+| 操作 | 实测结果 |
+| --- | --- |
+| 空闲时拔出 TF 卡，再插回原卡 | 空槽时 `GET /storage/space` 和 `GET /storage/files` 均返回 HTTP 409，`GET /device/status` 返回 200。插回后两个存储接口自动恢复 200。上传 256 KiB 文件并核对目录大小，删除后连续六次查询均与拔卡前一致。 |
+| 上传 512 MiB 测试文件期间拔卡 | 客户端已发送 222,298,112 字节时收到 HTTP 500 和 `Failed to write upload data`。空槽时容量和目录接口均返回 409，设备状态接口返回 200。 |
+| 写入中断后插回原卡 | 自动挂载后，镜像目录中有一个 0 字节的 `.img.incomplete` 文件。随后成功上传新的 2 MiB 文件，目录大小为 2,097,152 字节。设备运行时间从测试前的 1,086 秒增至 1,480 秒，全程无重启。 |
+
+删除恢复测试文件和中断残留后，镜像目录恢复为空，已用空间恢复至 141,836,288 字节，可用空间恢复至 31,757,516,800 字节，均与测试前一致。
 
 ## 微雪 Wi-Fi 测试版与正式版
 
@@ -73,7 +85,7 @@
 | --- | --- |
 | **有线 HDMI 扩展验收** | 已验证 1080p30 输入和浏览器出画。待验 720p30/60 色序、实际输出帧率、HDMI 拔插重锁、EDID 切换、休眠唤醒和持续负载。 |
 | **目标 USB、BIOS 键鼠** | 先核对 J2 的 VBUS 隔离或供电切换，避免与被控电脑 5 V 并联。Type-C 继续看日志，用被控机枚举结果核对 HID；浏览器发键进入 BIOS/UEFI，验证键盘、绝对／相对鼠标、USB 重连、宏和唤醒。已见的 `driver=1 hid=1` 只覆盖设备端启动。微雪 `11_usb_extend_screen` 可辅助定位设备模式。[USB 复合设备](../../components/jetkvm_usb_hid/README.md) |
-| **TF 插拔与写入** | 用含修正的微雪有线和 Wi-Fi 镜像分别验证带卡冷启动成功挂载、空槽启动后插卡可识别、传输中拔卡后清理、重新插卡后容量和列表恢复。Wi-Fi 版同时检查 slot 1 上的 C5 通信。微雪通过 CMD13 判断移除，连续两次失败才清理，空槽约每 5 秒重试。上传一个已知镜像，核对文件大小及内容，覆盖中断续传和传输中拔卡。另用可清空的卡测试无文件系统和显式格式化；日常卡不参与擦写测试。[TF 驱动](../../components/jetkvm_virtual_media/jetkvm_virtual_media.c) · [热插拔测试](../../tools/integration/tests/tf_card_hotplug.test.mjs) |
+| **TF 插拔与写入** | 两版均待验证带卡冷启动和空槽启动后插卡。微雪板 Wi-Fi 版还需重复上述空闲拔卡、上传中拔卡和重插恢复流程，同时检查 slot 1 上的 C5 通信。微雪通过 CMD13 判断移除，连续两次失败才清理，空槽约每 5 秒重试。上传一个已知镜像，读回核对文件内容，并验证中断后续传同一文件。另用可清空的卡测试无文件系统和显式格式化；日常卡不参与擦写测试。[TF 驱动](../../components/jetkvm_virtual_media/jetkvm_virtual_media.c) · [热插拔测试](../../tools/integration/tests/tf_card_hotplug.test.mjs) |
 | **虚拟介质端到端** | 通过网页挂载 TF 镜像，在被控机确认 MSC 枚举、容量和内容，并从已知可启动的镜像引导。分别测磁盘／光驱、卸载重挂、URL 镜像和内置安装盘；用可丢弃磁盘镜像检查写入与同步。同步使用键鼠以验证 USB 复合接口。[虚拟介质实现](../../components/jetkvm_virtual_media/README.md) |
 | **USB 音频、摄像头、OS Services** | 原音频走 USB Audio，主机声音经 Opus 到浏览器，浏览器麦克风反向到主机。UVC 将浏览器摄像头画面送给被控机；这两条路径均可在 HDMI 之前验收。安装配套 OS Services 后测高分辨率桌面、终端、剪贴板和文件传输。校验重新枚举后的恢复。[音频](../../components/jetkvm_audio/README.md) · [摄像头](../../components/jetkvm_camera/) · [OS Services](../../components/jetkvm_os_services/) |
 | **网页设置、有线网络和恢复** | 完成首次设置并重启，核对密码与网络配置持久化。测试网线拔插、DHCP 续租、静态地址、IPv6、mDNS、时钟同步、HTTPS、Wake-on-LAN。使用可重置台架验证无屏恢复出厂和重新进入设置。优先跑设置重启、USB 和网络的定向用例。[网络设置](../../components/jetkvm_network_settings/) · [真机集成用例](../../tools/integration/tests/) |
@@ -82,7 +94,7 @@
 
 ## 新对话起点
 
-从包含 `b29ef72` 的源码构建微雪两版，先按 [TF 复验记录](#upstream-tf)确认镜像来源并复测卡槽。自制板接屏后分别验收两种装配。
+微雪板有线版从带卡冷启动和空槽启动开始补测。微雪板 Wi-Fi 版使用包含 `b29ef72` 的固件，按有线版记录复测卡槽并检查 C5 通信。[TF 复验记录](#upstream-tf)自制板接屏后分别验收两种装配。
 
 - **有线版**沿用 `389f9c4` 的 HDMI 基线。用双键进入状态页，核对屏上 IP 与 IP101 的 DHCP 地址一致。接入 HDMI 验证本地预览，拔插网线后核对屏幕联网状态与浏览器画面恢复。自制有线板用不贴装 C5 的样板完成此项验收。
 - **Wi-Fi 版**从包含 `eb57d79` 和 `945ee84` 的微雪源码继续，按[正式版验收步骤](#接入屏幕与按键后的正式版验收)验证首次配网、菜单重新配网和 HDMI 出画。
