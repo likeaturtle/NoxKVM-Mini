@@ -3,6 +3,7 @@
 
 from pathlib import Path
 import os
+import subprocess
 import tempfile
 
 
@@ -60,6 +61,17 @@ assert 'set(JETKVM_TF_INTERNAL_PULLUPS "1")' in nano_options
 nano_pins = SOURCE.split("#if JETKVM_BOARD_WAVESHARE_NANO", 1)[1].split("#else", 1)[0]
 assert "#define TF_POWER_GPIO GPIO_NUM_45" in nano_pins
 assert "TF_CARD_DETECT_GPIO" not in nano_pins
+
+transaction = SOURCE[SOURCE.index("static esp_err_t tf_do_transaction("):]
+transaction = transaction[:transaction.index("\n}") + 2]
+for detect_flags in ([], ["-DTF_CARD_DETECT_GPIO=45"]):
+    callback = subprocess.run(
+        ["cc", "-E", "-P", "-x", "c", *detect_flags, "-"],
+        input=transaction, capture_output=True, text=True, check=True,
+    ).stdout
+    assert ("card_detected()" in callback) == bool(detect_flags)
+    assert "TF_WRITE_EVENT_TIMEOUT_MS" in callback
+    assert "return sdmmc_host_do_transaction(slot, cmd)" in callback
 
 for contract in (
     "#define TF_PIN_CLK GPIO_NUM_43",

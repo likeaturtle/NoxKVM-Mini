@@ -1742,12 +1742,15 @@ static bool card_detected(void)
  * at once, and a write waits 3 s per event, as Linux allows an SD write. */
 static esp_err_t tf_do_transaction(int slot, sdmmc_command_t *cmd)
 {
+#ifdef TF_CARD_DETECT_GPIO
+    /* CMD13 on switchless sockets goes through this callback itself. */
     if (!card_detected()) {
         vTaskDelay(pdMS_TO_TICKS(TF_DETECT_BOUNCE_MS));
         if (!card_detected()) {
             return ESP_ERR_NOT_FOUND;
         }
     }
+#endif
     if ((cmd->opcode == MMC_WRITE_BLOCK_SINGLE ||
          cmd->opcode == MMC_WRITE_BLOCK_MULTIPLE) &&
         cmd->timeout_ms > TF_WRITE_EVENT_TIMEOUT_MS) {
