@@ -2,6 +2,9 @@
 
 #include <string.h>
 
+/* The list is stored as a blob of this size; see wifi_network_list_decode. */
+_Static_assert(sizeof(wifi_saved_network_t) == 99U, "saved network record size");
+
 void wifi_network_list_init(wifi_network_list_t *list)
 {
     memset(list, 0, sizeof(*list));
@@ -80,6 +83,7 @@ wifi_network_list_result_t wifi_network_list_upsert(
     int same = find_with_password(list, ssid, ssid_len, password, password_len);
     uint8_t joined = same >= 0 ? list->items[same].joined : 0U;
     int index = wifi_network_list_find(list, ssid, ssid_len);
+    uint8_t hidden = index >= 0 ? list->items[index].hidden : 0U;
     if (index < 0) {
         if (list->count >= WIFI_NETWORK_LIST_MAX) return WIFI_NETWORK_LIST_FULL;
         index = list->count++;
@@ -91,6 +95,7 @@ wifi_network_list_result_t wifi_network_list_upsert(
     if (password_len > 0U) memcpy(item->password, password, password_len);
     item->password_len = (uint8_t)password_len;
     item->joined = joined;
+    item->hidden = hidden;
     return WIFI_NETWORK_LIST_OK;
 }
 
@@ -149,6 +154,10 @@ size_t wifi_network_list_candidates(const wifi_network_list_t *list,
     bool visible[WIFI_NETWORK_LIST_MAX] = {false};
     int8_t best[WIFI_NETWORK_LIST_MAX];
     uint8_t channel[WIFI_NETWORK_LIST_MAX];
+    /* Strongest AP per band: [0] 2.4 GHz, [1] 5 GHz. */
+    bool band_visible[WIFI_NETWORK_LIST_MAX][2] = {{false}};
+    int8_t band_best[WIFI_NETWORK_LIST_MAX][2];
+    uint8_t band_channel[WIFI_NETWORK_LIST_MAX][2];
     for (size_t i = 0; i < seen_count; ++i) {
         size_t len = bounded_length(seen[i].ssid, WIFI_NETWORK_SSID_MAX);
         int index = wifi_network_list_find(list, seen[i].ssid, len);
@@ -162,11 +171,19 @@ size_t wifi_network_list_candidates(const wifi_network_list_t *list,
             channel[index] = seen[i].channel;
         }
         visible[index] = true;
+        size_t band = seen[i].channel > 14U ? 1U : 0U;
+        if (!band_visible[index][band] || seen[i].rssi > band_best[index][band]) {
+            band_best[index][band] = seen[i].rssi;
+            band_channel[index][band] = seen[i].channel;
+        }
+        band_visible[index][band] = true;
     }
 
     size_t count = 0;
     for (uint8_t i = 0; i < list->count && count < out_capacity; ++i) {
         if (!visible[i]) continue;
+        size_t other = channel[i] > 14U ? 0U : 1U;
+        uint8_t other_channel = band_visible[i][other] ? band_channel[i][other] : 0U;
         /* Insertion sort: at most eight entries. */
         size_t at = count++;
         while (at > 0U && out[at - 1U].rssi < best[i]) {
@@ -174,9 +191,40 @@ size_t wifi_network_list_candidates(const wifi_network_list_t *list,
             --at;
         }
         out[at] = (wifi_network_candidate_t){
-            .index = i, .rssi = best[i], .channel = channel[i]};
+            .index = i, .rssi = best[i], .channel = channel[i],
+            .other_band_channel = other_channel};
     }
     return count;
+}
+
+bool wifi_network_list_note_scan(wifi_network_list_t *list,
+                                 const wifi_network_seen_t *seen, size_t seen_count,
+                                 const uint8_t *joined_ssid, size_t joined_ssid_len,
+                                 const uint8_t joined_bssid[6], bool *joined_seen)
+{
+    int joined = joined_ssid != NULL && joined_bssid != NULL
+                     ? wifi_network_list_find(list, joined_ssid, joined_ssid_len)
+                     : -1;
+    bool named[WIFI_NETWORK_LIST_MAX] = {false};
+    bool found = false;
+    bool nameless = false;
+    for (size_t i = 0; i < seen_count; ++i) {
+        size_t ssid_len = bounded_length(seen[i].ssid, WIFI_NETWORK_SSID_MAX);
+        int index = wifi_network_list_find(list, seen[i].ssid, ssid_len);
+        if (index >= 0) named[index] = true;
+        if (joined >= 0 && memcmp(seen[i].bssid, joined_bssid, sizeof(seen[i].bssid)) == 0) {
+            found = true;
+            nameless |= ssid_len == 0U;
+        }
+    }
+    if (joined_seen != NULL) *joined_seen = found;
+    bool changed = false;
+    for (uint8_t i = 0; i < list->count; ++i) {
+        uint8_t hidden = named[i] ? 0U : i == joined && nameless ? 1U : list->items[i].hidden;
+        changed |= hidden != list->items[i].hidden;
+        list->items[i].hidden = hidden;
+    }
+    return changed;
 }
 
 bool wifi_network_list_decode(wifi_network_list_t *list, const void *blob,
@@ -204,6 +252,8 @@ bool wifi_network_list_decode(wifi_network_list_t *list, const void *blob,
             (void)wifi_network_list_set_joined(list, item->ssid, item->ssid_len,
                                                item->password, item->password_len);
         }
+        list->items[wifi_network_list_find(list, item->ssid, item->ssid_len)].hidden =
+            item->hidden;
     }
     return true;
 }

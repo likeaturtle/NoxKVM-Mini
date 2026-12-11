@@ -2,13 +2,21 @@ import { useCallback, useState } from "react";
 
 import { JsonRpcResponse, useJsonRpc } from "@hooks/useJsonRpc";
 import { useMouseStore } from "@hooks/stores";
+import { useHostMediaStore } from "@hooks/useHostMedia";
 import { m } from "@localizations/messages.js";
 import type { UsbDeviceConfig } from "@components/UsbDeviceSetting";
 import notifications from "@/notifications";
 
-export function syncMouseMode(devices: Pick<UsbDeviceConfig, "absolute_mouse" | "relative_mouse">) {
-  if (!devices.absolute_mouse && !devices.relative_mouse) return;
-  useMouseStore.getState().setMouseMode(devices.relative_mouse ? "relative" : "absolute");
+export function syncUsbDevices(
+  devices: Pick<UsbDeviceConfig, "absolute_mouse" | "relative_mouse" | "camera" | "microphone">,
+) {
+  const media = useHostMediaStore.getState();
+  media.setShareDevices(devices.camera || devices.microphone);
+  if (!devices.camera) media.stopCamera();
+  if (!devices.microphone) media.stopMicrophone();
+  useMouseStore
+    .getState()
+    .setMice({ absolute: devices.absolute_mouse, relative: devices.relative_mouse });
 }
 
 export function useUsbDevices(onApplied?: (set: UsbDeviceConfig) => void) {
@@ -27,7 +35,7 @@ export function useUsbDevices(onApplied?: (set: UsbDeviceConfig) => void) {
   const done = useCallback(
     (set: UsbDeviceConfig) => {
       setBusy(false);
-      syncMouseMode(set);
+      syncUsbDevices(set);
       onApplied?.(set);
     },
     [onApplied],

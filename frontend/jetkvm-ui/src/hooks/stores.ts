@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-import { MAX_STEPS_PER_MACRO, MAX_TOTAL_MACROS, MAX_KEYS_PER_STEP } from "@/constants/macros";
+import { MAX_STEPS_PER_MACRO, MAX_TOTAL_MACROS } from "@/constants/macros";
 
 // Define the JsonRpc types for better type checking
 interface JsonRpcResponse {
@@ -19,24 +19,6 @@ export type PostRebootAction = {
   healthCheck: string;
   redirectTo: string;
 } | null;
-
-// Utility function to append stats to a Map
-const appendStatToMap = <T extends { timestamp: number }>(
-  stat: T,
-  prevMap: Map<number, T>,
-  maxEntries = 130,
-): Map<number, T> => {
-  if (prevMap.size > maxEntries) {
-    const firstKey = prevMap.keys().next().value;
-    if (firstKey !== undefined) {
-      prevMap.delete(firstKey);
-    }
-  }
-
-  const date = Math.floor(stat.timestamp / 1000);
-  const newStat = { ...prevMap.get(date), ...stat };
-  return new Map(prevMap).set(date, newStat);
-};
 
 // Constants and types
 export type AvailableSidebarViews = "connection-stats" | "troubleshooting";
@@ -165,32 +147,6 @@ export interface RTCState {
   mediaStreamTrackVersion: number;
   bumpMediaStreamTrackVersion: () => void;
 
-  videoStreamStats: RTCInboundRtpStreamStats | null;
-  appendVideoStreamStats: (stats: RTCInboundRtpStreamStats) => void;
-  videoStreamStatsHistory: Map<number, RTCInboundRtpStreamStats>;
-
-  isTurnServerInUse: boolean;
-  setTurnServerInUse: (inUse: boolean) => void;
-
-  inboundRtpStats: Map<number, RTCInboundRtpStreamStats>;
-  appendInboundRtpStats: (stats: RTCInboundRtpStreamStats) => void;
-  clearInboundRtpStats: () => void;
-
-  candidatePairStats: Map<number, RTCIceCandidatePairStats>;
-  appendCandidatePairStats: (stats: RTCIceCandidatePairStats) => void;
-  clearCandidatePairStats: () => void;
-
-  // Remote ICE candidates stat type doesn't exist as of today
-  localCandidateStats: Map<number, RTCIceCandidateStats>;
-  appendLocalCandidateStats: (stats: RTCIceCandidateStats) => void;
-
-  remoteCandidateStats: Map<number, RTCIceCandidateStats>;
-  appendRemoteCandidateStats: (stats: RTCIceCandidateStats) => void;
-
-  // Disk data channel stats type doesn't exist as of today
-  diskDataChannelStats: Map<number, RTCDataChannelStats>;
-  appendDiskDataChannelStats: (stats: RTCDataChannelStats) => void;
-
   terminalChannel: RTCDataChannel | null;
   setTerminalChannel: (channel: RTCDataChannel | null) => void;
 }
@@ -227,50 +183,6 @@ export const useRTCStore = create<RTCState>(set => ({
   bumpMediaStreamTrackVersion: () =>
     set(s => ({ mediaStreamTrackVersion: s.mediaStreamTrackVersion + 1 })),
 
-  videoStreamStats: null,
-  appendVideoStreamStats: stats => set({ videoStreamStats: stats }),
-  videoStreamStatsHistory: new Map(),
-
-  isTurnServerInUse: false,
-  setTurnServerInUse: inUse => set({ isTurnServerInUse: inUse }),
-
-  inboundRtpStats: new Map(),
-  appendInboundRtpStats: stats => {
-    set(prevState => ({
-      inboundRtpStats: appendStatToMap(stats, prevState.inboundRtpStats),
-    }));
-  },
-  clearInboundRtpStats: () => set({ inboundRtpStats: new Map() }),
-
-  candidatePairStats: new Map(),
-  appendCandidatePairStats: stats => {
-    set(prevState => ({
-      candidatePairStats: appendStatToMap(stats, prevState.candidatePairStats),
-    }));
-  },
-  clearCandidatePairStats: () => set({ candidatePairStats: new Map() }),
-
-  localCandidateStats: new Map(),
-  appendLocalCandidateStats: stats => {
-    set(prevState => ({
-      localCandidateStats: appendStatToMap(stats, prevState.localCandidateStats),
-    }));
-  },
-
-  remoteCandidateStats: new Map(),
-  appendRemoteCandidateStats: stats => {
-    set(prevState => ({
-      remoteCandidateStats: appendStatToMap(stats, prevState.remoteCandidateStats),
-    }));
-  },
-
-  diskDataChannelStats: new Map(),
-  appendDiskDataChannelStats: stats => {
-    set(prevState => ({
-      diskDataChannelStats: appendStatToMap(stats, prevState.diskDataChannelStats),
-    }));
-  },
-
   terminalChannel: null,
   setTerminalChannel: channel => set({ terminalChannel: channel }),
 }));
@@ -284,8 +196,8 @@ export interface MouseMove {
 export type MouseMode = "absolute" | "relative";
 
 export interface MouseState {
-  mouseMode: MouseMode;
-  setMouseMode: (mode: MouseMode) => void;
+  mice: Record<MouseMode, boolean>;
+  setMice: (mice: Record<MouseMode, boolean>) => void;
   mouseX: number;
   mouseY: number;
   mouseMove?: MouseMove;
@@ -294,8 +206,8 @@ export interface MouseState {
 }
 
 export const useMouseStore = create<MouseState>(set => ({
-  mouseMode: "absolute",
-  setMouseMode: mode => set({ mouseMode: mode }),
+  mice: { absolute: true, relative: true },
+  setMice: mice => set({ mice }),
   mouseX: 0,
   mouseY: 0,
   setMouseMove: move => set({ mouseMove: move }),
@@ -311,6 +223,12 @@ export type HdmiErrorStates = Extract<
 export interface HdmiState {
   ready: boolean;
   error?: HdmiErrorStates;
+}
+
+export interface HdmiMode {
+  width: number;
+  height: number;
+  fps: number;
 }
 
 export type VideoSource = "physical" | "guest" | "switching_to_physical" | "switching_to_guest";
@@ -354,7 +272,7 @@ const noOsServices: OsServicesStatus = {
 
 // The getVideoState reply and every videoInputState event. The OS Services
 // fields come only from a device with the os_services capability.
-export interface RpcVideoState extends HdmiState {
+export interface RpcVideoState extends HdmiState, Partial<HdmiMode> {
   source?: VideoSource;
   osServices?: OsServicesStatus;
   guestClipboard?: GuestClipboardState;
@@ -375,6 +293,7 @@ export interface OsServicesSettings {
   resolution: string;
   display_mode: "mirror" | "extend";
   clipboard_enabled: boolean;
+  accessibility_enabled: boolean;
 }
 
 export interface OsServicesSettingsEvent {
@@ -415,6 +334,8 @@ export interface VideoState {
   setClientSize: (width: number, height: number) => void;
   setSize: (width: number, height: number) => void;
   hdmiState: HdmiStates;
+  // The mode that the computer sends while hdmiState is out_of_range.
+  outOfRangeMode: HdmiMode | null;
   videoSource: VideoSource;
   // Decided by the KVM and shown as-is in the info bar.
   osServices: OsServicesStatus;
@@ -456,6 +377,7 @@ export const useVideoStore = create<VideoState>(set => ({
   setSize: (width: number, height: number) => set({ width, height }),
 
   hdmiState: "connecting",
+  outOfRangeMode: null,
   videoSource: "physical",
   osServices: noOsServices,
   guestClipboard: null,
@@ -468,6 +390,10 @@ export const useVideoStore = create<VideoState>(set => ({
   applyVideoState: (state: RpcVideoState) =>
     set(store => ({
       hdmiState: state.ready ? "ready" : (state.error ?? "connecting"),
+      outOfRangeMode:
+        !state.ready && state.error === "out_of_range" && state.width && state.height && state.fps
+          ? { width: state.width, height: state.height, fps: state.fps }
+          : null,
       videoSource: state.source ?? store.videoSource,
       // A device without the field (no OS Services) has no OS Services,
       // and the store must not keep the previous device's.
@@ -509,6 +435,9 @@ export type VideoScaling = "fit" | "actual";
 export interface SettingsState {
   isCursorHidden: boolean;
   setCursorVisibility: (enabled: boolean) => void;
+
+  mouseMode: MouseMode;
+  setMouseMode: (mode: MouseMode) => void;
 
   debugMode: boolean;
   setDebugMode: (enabled: boolean) => void;
@@ -556,6 +485,9 @@ export const useSettingsStore = create(
     set => ({
       isCursorHidden: false,
       setCursorVisibility: (enabled: boolean) => set({ isCursorHidden: enabled }),
+
+      mouseMode: "absolute",
+      setMouseMode: (mode: MouseMode) => set({ mouseMode: mode }),
 
       debugMode: import.meta.env.DEV,
       setDebugMode: (enabled: boolean) => set({ debugMode: enabled }),
@@ -607,6 +539,13 @@ export const useSettingsStore = create(
     },
   ),
 );
+
+export function useMouseMode(): MouseMode {
+  const chosen = useSettingsStore(state => state.mouseMode);
+  const mice = useMouseStore(state => state.mice);
+  const other = chosen === "absolute" ? "relative" : "absolute";
+  return !mice[chosen] && mice[other] ? other : chosen;
+}
 
 export interface RemoteVirtualMediaState {
   source: "HTTP" | "Storage" | "Builtin" | null;
@@ -1099,7 +1038,16 @@ export interface NetworkSettings {
 }
 
 export const useNetworkStateStore = create<NetworkState>((set, get) => ({
-  setNetworkState: (state: NetworkState) => set(state),
+  setNetworkState: (state: NetworkState) =>
+    set(
+      ({ setNetworkState, setDhcpLease, setDhcpLeaseExpiry }) => ({
+        ...state,
+        setNetworkState,
+        setDhcpLease,
+        setDhcpLeaseExpiry,
+      }),
+      true,
+    ),
   setDhcpLease: (lease: NetworkState["dhcp_lease"]) => set({ dhcp_lease: lease }),
   setDhcpLeaseExpiry: (expiry: Date) => {
     const lease = get().dhcp_lease;
@@ -1221,18 +1169,6 @@ export const useMacrosStore = create<MacrosState>((set, get) => ({
           `Cannot save: macro "${macro.name}" exceeds maximum of ${MAX_STEPS_PER_MACRO} steps`,
         );
       }
-
-      for (let i = 0; i < macro.steps.length; i++) {
-        const step = macro.steps[i];
-        if (step.keys && step.keys.length > MAX_KEYS_PER_STEP) {
-          console.error(
-            `Cannot save: macro "${macro.name}" step ${i + 1} exceeds maximum of ${MAX_KEYS_PER_STEP} keys`,
-          );
-          throw new Error(
-            `Cannot save: macro "${macro.name}" step ${i + 1} exceeds maximum of ${MAX_KEYS_PER_STEP} keys`,
-          );
-        }
-      }
     }
 
     set({ loading: true });
@@ -1305,17 +1241,20 @@ export interface AgentState {
   } | null;
   otherTokens: number;
   personControl: boolean;
+  videoShown: boolean;
   nudge: number;
   applyActivity: (activity: AgentActivity) => void;
   setPersonControl: (personControl: boolean) => void;
+  setVideoShown: (videoShown: boolean) => void;
   noteBlockedInput: () => void;
 }
 
-const agentIdleMs = 60_000;
+const agentIdleMs = 20_000;
 const agentLastSeen = new Map<string, number>();
 let agentIdleTimer: ReturnType<typeof setTimeout> | undefined;
 
-export const agentWatching = (state: AgentState) => state.active && !state.personControl;
+export const agentWatching = (state: AgentState) =>
+  state.active && !state.personControl && state.videoShown;
 
 export const useAgentStore = create<AgentState>((set, get) => ({
   activity: null,
@@ -1323,6 +1262,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
   pointer: null,
   otherTokens: 0,
   personControl: false,
+  videoShown: false,
   nudge: 0,
   applyActivity: activity => {
     const now = Date.now();
@@ -1348,5 +1288,6 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     }, agentIdleMs);
   },
   setPersonControl: personControl => set({ personControl }),
+  setVideoShown: videoShown => set({ videoShown }),
   noteBlockedInput: () => set(state => ({ nudge: state.nudge + 1 })),
 }));

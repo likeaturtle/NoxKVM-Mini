@@ -6,7 +6,6 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { Button } from "@components/Button";
 import HostMediaPopover, {
   HostMediaIcon,
-  type HostMediaRow,
   HostMediaView,
   type HostMediaViewProps,
 } from "@components/popovers/HostMediaPopover";
@@ -46,13 +45,13 @@ interface Case {
   device: Device;
   browser: Browser;
   shared: Shared;
-  switching?: HostMediaRow;
+  speakerStarts?: boolean;
 }
 
 const baseUsb: UsbDeviceConfig = {
   keyboard: true,
   absolute_mouse: true,
-  relative_mouse: false,
+  relative_mouse: true,
   mass_storage: true,
   serial_console: false,
   audio: true,
@@ -69,13 +68,13 @@ function define(
     device?: Partial<Omit<Device, "usb">>;
     browser?: Partial<Browser>;
     shared?: Partial<Shared>;
-    switching?: HostMediaRow;
+    speakerStarts?: boolean;
   } = {},
 ): Case {
   return {
     id,
     name,
-    switching: change.switching,
+    speakerStarts: change.speakerStarts,
     device: {
       usb: { ...baseUsb, ...change.usb },
       sound: true,
@@ -109,9 +108,10 @@ const sharesBoth = { camera: true, microphone: true };
 const cases: Case[] = [
   define("factory", "Factory settings", { usb: factoryUsb, device: { sound: false } }),
   define("devices-off", "Microphone and camera off", { usb: factoryUsb }),
-  define("turning-on", "After Turn on: the camera starts", {
-    usb: factoryUsb,
-    switching: "camera",
+  define("turning-on", "After Turn on: the speaker starts", {
+    usb: { ...factoryUsb, audio: false },
+    device: { sound: false },
+    speakerStarts: true,
   }),
   define("ready", "Not shared"),
   define("starting", "After Share: the browser opens the microphone and camera", {
@@ -219,9 +219,10 @@ const soundTrack = () => sound().getAudioTracks()[0];
 type Camera = ReturnType<typeof useHostMediaStore.getState>["camera"];
 const fakeCamera = () => ({ media: picture(), stats: cameraStats }) as unknown as Camera;
 
-function staticProps({ device, browser, shared, switching }: Case): HostMediaViewProps {
+function staticProps({ device, browser, shared, speakerStarts }: Case): HostMediaViewProps {
   const nothing = () => undefined;
   return {
+    share: shares(device),
     secure: browser.secure,
     securing: false,
     session: browser.session,
@@ -241,11 +242,9 @@ function staticProps({ device, browser, shared, switching }: Case): HostMediaVie
     microphoneDeviceId: microphones[0].deviceId,
     microphoneError: shared.microphoneError,
     microphoneStarting: shared.microphoneStarting,
-    switching: switching ?? null,
-    usb: { busy: !!switching },
+    usb: { busy: !!speakerStarts },
     onSecure: nothing,
     onSpeaker: nothing,
-    onTurnOn: nothing,
     onShareCamera: nothing,
     onStopCamera: nothing,
     onShareMicrophone: nothing,
@@ -293,24 +292,11 @@ const useLab = create<Lab>()(
   ),
 );
 
-class RpcError {
-  constructor(readonly error: { code: number; message: string; data: string }) {}
-}
-
-const mice = { absolute_mouse: false, relative_mouse: false };
-
 function mockDevice() {
   const lab = useLab.getState;
   const methods: Record<string, (params: never) => unknown> = {
     getUsbDevices: () => lab().device.usb,
     setUsbDevices: ({ devices }: { devices: UsbDeviceConfig }) => {
-      if (devices.absolute_mouse && devices.relative_mouse) {
-        return new RpcError({
-          code: -32602,
-          message: "Invalid params",
-          data: "the absolute mouse and the relative mouse cannot both be on",
-        });
-      }
       lab().setUsb(devices);
       return null;
     },
@@ -339,12 +325,9 @@ function mockDevice() {
     send(data: string) {
       const request = JSON.parse(data) as { id: number; method: string; params: never };
       const method = methods[request.method];
-      const result = method ? method(request.params) : undefined;
-      const reply = !method
-        ? { error: { code: -32601, message: "Method not found" } }
-        : result instanceof RpcError
-          ? { error: result.error }
-          : { result };
+      const reply = method
+        ? { result: method(request.params) }
+        : { error: { code: -32601, message: "Method not found" } };
       setTimeout(() => {
         channel.dispatchEvent(
           new MessageEvent("message", {
@@ -403,13 +386,23 @@ function mockBrowser(secure: boolean, session: boolean) {
   });
 }
 
-function ActionBarButton({ sound, sharing }: { sound: boolean; sharing: boolean }) {
+const shares = (device: Device) => device.usb.camera || device.usb.microphone;
+
+function ActionBarButton({
+  share,
+  sound,
+  sharing,
+}: {
+  share: boolean;
+  sound: boolean;
+  sharing: boolean;
+}) {
   return (
     <div>
       <Button
         size="XS"
         theme="light"
-        text={m.action_bar_host_media()}
+        text={share ? m.action_bar_host_media() : m.host_media_audio_title()}
         data-testid="action-bar-host-media"
         LeadingIcon={({ className }) => (
           <HostMediaIcon className={className} sound={sound} sharing={sharing} />
@@ -426,6 +419,7 @@ function StaticCase({ c }: { c: Case }) {
         {c.name}
       </Link>
       <ActionBarButton
+        share={shares(c.device)}
         sound={c.device.usb.audio && c.device.sound}
         sharing={c.shared.camera || c.shared.microphone}
       />
@@ -494,7 +488,7 @@ function Controls() {
             key={key}
             label={label}
             checked={device.usb[key]}
-            onChange={on => setUsb(on && key in mice ? { ...mice, [key]: true } : { [key]: on })}
+            onChange={on => setUsb({ [key]: on })}
           />
         ))}
       </Group>
@@ -539,6 +533,7 @@ function Controls() {
 function Sandbox() {
   const { device, browser } = useLab();
   const sharing = useHostMediaStore(s => !!s.camera || !!s.microphone);
+  const share = useHostMediaStore(s => s.shareDevices);
   useMemo(() => mockBrowser(browser.secure, browser.session), [browser.secure, browser.session]);
 
   const speaker = `${device.usb.audio}-${device.sound}`;
@@ -546,7 +541,7 @@ function Sandbox() {
     <div className="flex flex-wrap items-start gap-8" data-testid="lab-sandbox">
       <Controls />
       <div className="w-[420px] shrink-0 space-y-2">
-        <ActionBarButton sound={device.usb.audio && device.sound} sharing={sharing} />
+        <ActionBarButton share={share} sound={device.usb.audio && device.sound} sharing={sharing} />
         <HostMediaPopover key={`${browser.secure}-${browser.session}-${speaker}`} />
       </div>
       <div className="w-[600px]" key={JSON.stringify(device.usb)}>

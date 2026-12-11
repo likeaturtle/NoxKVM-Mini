@@ -2498,7 +2498,7 @@ static void test_keyboard_layout_rpc(void)
     cJSON *list = layout_rpc_result(
         &context,
         "{\"jsonrpc\":\"2.0\",\"method\":\"getKeyboardLayouts\",\"id\":1}");
-    assert(cJSON_GetArraySize(list) == 21);
+    assert(cJSON_GetArraySize(list) == 22);
     const char *previous = "";
     bool saw_german = false;
     const cJSON *entry;
@@ -2870,7 +2870,7 @@ int main(void)
             .product = "JetKVM USB Emulation Device",
             .configuration = "Config 1: HID",
             .absolute_mouse = true,
-            .relative_mouse = false,
+            .relative_mouse = true,
             .keyboard = true,
             .mass_storage = false,
             .serial_console = false,
@@ -3721,7 +3721,7 @@ int main(void)
     expect_rpc_context(
         &context,
         "{\"jsonrpc\":\"2.0\",\"method\":\"getUsbDevices\",\"params\":{},\"id\":431}",
-        "{\"jsonrpc\":\"2.0\",\"id\":431,\"result\":{\"absolute_mouse\":true,\"relative_mouse\":false,\"keyboard\":true,\"mass_storage\":false,\"serial_console\":false,\"audio\":false,\"microphone\":false,\"camera\":true}}");
+        "{\"jsonrpc\":\"2.0\",\"id\":431,\"result\":{\"absolute_mouse\":true,\"relative_mouse\":true,\"keyboard\":true,\"mass_storage\":false,\"serial_console\":false,\"audio\":false,\"microphone\":false,\"camera\":true}}");
     expect_rpc_context(
         &context,
         "{\"jsonrpc\":\"2.0\",\"method\":\"getUsbConfig\",\"id\":432}",
@@ -3872,21 +3872,7 @@ int main(void)
         "{\"jsonrpc\":\"2.0\",\"id\":43401,\"error\":{\"code\":-32602,\"message\":\"Invalid params\",\"data\":\"USB configuration change is unsupported\"}}");
     assert(observed_usb_configuration.last_devices.mass_storage);
     observed_usb_configuration.devices_change_result =
-        JETKVM_USB_CONFIGURATION_CHANGE_BOTH_MICE;
-    expect_rpc_context(
-        &context,
-        "{\"jsonrpc\":\"2.0\",\"method\":\"setUsbDevices\",\"params\":{\"devices\":{\"keyboard\":true,\"absolute_mouse\":true,\"relative_mouse\":true}},\"id\":434001}",
-        "{\"jsonrpc\":\"2.0\",\"id\":434001,\"error\":{\"code\":-32602,\"message\":\"Invalid params\",\"data\":\"the absolute mouse and the relative mouse cannot both be on\"}}");
-    observed_usb_configuration.devices_change_result =
         JETKVM_USB_CONFIGURATION_CHANGE_COMPLETED;
-    observed_usb_configuration.device_change_result =
-        JETKVM_USB_CONFIGURATION_CHANGE_BOTH_MICE;
-    expect_rpc_context(
-        &context,
-        "{\"jsonrpc\":\"2.0\",\"method\":\"setUsbDeviceState\",\"params\":{\"device\":\"relativeMouse\",\"enabled\":true},\"id\":434002}",
-        "{\"jsonrpc\":\"2.0\",\"id\":434002,\"error\":{\"code\":-32602,\"message\":\"Invalid params\",\"data\":\"the absolute mouse and the relative mouse cannot both be on\"}}");
-    assert(observed_usb_configuration.last_device ==
-           JETKVM_USB_DEVICE_RELATIVE_MOUSE);
     observed_usb_configuration.device_change_result =
         JETKVM_USB_CONFIGURATION_CHANGE_UNSUPPORTED;
     expect_rpc_context(
@@ -4230,6 +4216,17 @@ int main(void)
     /* runKeyboardMacro (Go rpcRunKeyboardMacro): an ID first, then a name
      * without regard to case; the second macro's ID is the first one's
      * name. */
+    observed_hid_profiles.macros = (jetkvm_control_keyboard_macro_list_t){
+        .count = 1U,
+        .macros = {{
+            .id = "login",
+            .name = "Log In",
+            .step_count = 1U,
+            .steps = {{.key_count = 7U,
+                       .key_ids = {33U, 34U, 35U, 36U, 37U, 38U, 39U},
+                       .delay_ms = 50U}},
+        }},
+    };
     expect_rpc_context(
         &context,
         "{\"jsonrpc\":\"2.0\",\"method\":\"setKeyboardMacros\",\"params\":{\"params\":{\"macros\":["
@@ -4278,6 +4275,54 @@ int main(void)
         "{\"jsonrpc\":\"2.0\",\"method\":\"runKeyboardMacro\",\"params\":{\"macro\":\"login\"},\"id\":615}",
         "{\"jsonrpc\":\"2.0\",\"id\":615,\"error\":{\"code\":-32603,\"message\":\"Internal error\",\"data\":\"keyboard unavailable\"}}");
     assert(observed_hid_profiles.run_macro_calls == 3U);
+
+    const jetkvm_control_keyboard_macro_step_t seven_keys = {
+        .key_count = 7U,
+        .key_ids = {82U, 83U, 84U, 85U, 86U, 87U, 88U},
+        .delay_ms = 50U,
+    };
+    const jetkvm_control_keyboard_macro_step_t key_z = {
+        .key_count = 1U, .key_ids = {107U}, .delay_ms = 50U};
+    observed_hid_profiles.macros = (jetkvm_control_keyboard_macro_list_t){
+        .count = 2U,
+        .macros = {
+            {.id = "a", .name = "a", .step_count = 2U,
+             .steps = {seven_keys, key_z}},
+            {.id = "b", .name = "b", .step_count = 2U,
+             .steps = {seven_keys, key_z}},
+        },
+    };
+#define SIX "{\"keys\":[\"KeyA\",\"KeyB\",\"KeyC\",\"KeyD\",\"KeyE\",\"KeyF\"],\"modifiers\":[],\"delay\":50}"
+#define SEVEN "{\"keys\":[\"KeyA\",\"KeyB\",\"KeyC\",\"KeyD\",\"KeyE\",\"KeyF\",\"KeyG\"],\"modifiers\":[],\"delay\":50}"
+#define ONE "{\"keys\":[\"KeyZ\"],\"modifiers\":[],\"delay\":50}"
+#define SAVE(a_steps, b_steps, id) \
+    "{\"jsonrpc\":\"2.0\",\"method\":\"setKeyboardMacros\",\"params\":{\"params\":{\"macros\":[" \
+    "{\"id\":\"a\",\"name\":\"a\",\"steps\":[" a_steps "]}," \
+    "{\"id\":\"b\",\"name\":\"b\",\"steps\":[" b_steps "]}]}},\"id\":" id "}"
+    expect_rpc_context(
+        &context, SAVE(SIX "," ONE, ONE "," SEVEN, "620"),
+        "{\"jsonrpc\":\"2.0\",\"id\":620,\"result\":null}");
+    assert(observed_hid_profiles.set_macros_calls == 3U);
+    assert(observed_hid_profiles.macros.macros[0].steps[0].key_count == 6U);
+    assert(observed_hid_profiles.macros.macros[1].steps[1].key_count == 7U);
+    expect_rpc_context(
+        &context, SAVE(SEVEN "," ONE, ONE "," SEVEN, "621"),
+        "{\"jsonrpc\":\"2.0\",\"id\":621,\"error\":{\"code\":-32602,\"message\":\"Invalid params\",\"data\":\"invalid macro at index 0: invalid step 1: too many keys in step (max 6)\"}}");
+    expect_rpc_context(
+        &context, SAVE(SIX "," ONE, ONE "," SEVEN "," SEVEN, "622"),
+        "{\"jsonrpc\":\"2.0\",\"id\":622,\"error\":{\"code\":-32602,\"message\":\"Invalid params\",\"data\":\"invalid macro at index 1: invalid step 3: too many keys in step (max 6)\"}}");
+    expect_rpc_context(
+        &context,
+        "{\"jsonrpc\":\"2.0\",\"method\":\"setKeyboardMacros\",\"params\":{\"params\":{\"macros\":["
+        "{\"id\":\"a\",\"name\":\"a\",\"steps\":[" SIX "," ONE "]},"
+        "{\"id\":\"b\",\"name\":\"b\",\"steps\":[" ONE "," SEVEN "]},"
+        "{\"id\":\"b\",\"name\":\"c\",\"steps\":[" SEVEN "]}]}},\"id\":623}",
+        "{\"jsonrpc\":\"2.0\",\"id\":623,\"error\":{\"code\":-32602,\"message\":\"Invalid params\",\"data\":\"invalid macro at index 2: invalid step 1: too many keys in step (max 6)\"}}");
+    assert(observed_hid_profiles.set_macros_calls == 3U);
+#undef SAVE
+#undef ONE
+#undef SEVEN
+#undef SIX
     expect_rpc_context(
         &context,
         "{\"jsonrpc\":\"2.0\",\"method\":\"getJigglerState\",\"id\":605}",

@@ -35,12 +35,21 @@ wifi_join_failure_t wifi_join_failure_after_retry(uint16_t first_reason, uint16_
                                                   bool password_unproven)
 {
     wifi_join_failure_t failure = wifi_join_failure_from_reason(second_reason);
-    if (password_unproven && second_reason == WIFI_JOIN_REASON_AUTH_EXPIRE &&
+    if (!password_unproven) {
+        if (failure.kind == WIFI_JOIN_WRONG_PASSWORD) failure.kind = WIFI_JOIN_OTHER;
+        return failure;
+    }
+    if (second_reason == WIFI_JOIN_REASON_AUTH_EXPIRE &&
         (first_reason == WIFI_JOIN_REASON_AUTH_EXPIRE ||
          wifi_join_failure_from_reason(first_reason).kind == WIFI_JOIN_WRONG_PASSWORD)) {
         failure.kind = WIFI_JOIN_WRONG_PASSWORD;
     }
     return failure;
+}
+
+uint8_t wifi_join_retry_channel(uint8_t channel, uint8_t other_band_channel)
+{
+    return other_band_channel > 14U ? other_band_channel : channel;
 }
 
 wifi_join_failure_t wifi_join_failure_timeout(bool associated)

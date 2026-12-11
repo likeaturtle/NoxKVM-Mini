@@ -48,6 +48,7 @@ interface AgentAccessSettingsProps {
   readonly tokens: AgentToken[];
   readonly addresses: AgentAddress[];
   readonly defaultAddress: string;
+  readonly hostname?: string;
   readonly throughCloud: boolean;
   readonly onEnabledChange: (enabled: boolean) => void;
   readonly onCreate: (
@@ -79,7 +80,7 @@ interface AgentClient {
   color?: string;
   instruction: string;
   status?: { waiting: string; connected: string };
-  fields: (deviceUrl: string, secret: string) => ConnectField[];
+  fields: (deviceUrl: string, secret: string, serverName: string) => ConnectField[];
   note?: { text: string; linkText: string; href: string };
 }
 
@@ -96,9 +97,9 @@ const agentClients: (AgentClient & { maker: string; defaultName: string })[] = [
       connected: "Claude Code is connected",
     },
     instruction: "Run this command in your terminal.",
-    fields: (deviceUrl, secret) => [
+    fields: (deviceUrl, secret, serverName) => [
       {
-        text: `claude mcp add --transport http jetkvm ${deviceUrl}/api/mcp --header "Authorization: Bearer ${secret}"`,
+        text: `claude mcp add --transport http ${serverName} ${deviceUrl}/api/mcp --header "Authorization: Bearer ${secret}"`,
       },
     ],
   },
@@ -110,11 +111,14 @@ const agentClients: (AgentClient & { maker: string; defaultName: string })[] = [
     defaultName: "codex",
     status: { waiting: "Waiting for Codex to connect", connected: "Codex is connected" },
     instruction: "Run these commands in your terminal.",
-    fields: (deviceUrl, secret) => [
-      {
-        text: `export JETKVM_TOKEN=${secret}\ncodex mcp add jetkvm --url ${deviceUrl}/api/mcp --bearer-token-env-var JETKVM_TOKEN`,
-      },
-    ],
+    fields: (deviceUrl, secret, serverName) => {
+      const variable = `JETKVM_TOKEN_${serverName.replace(/-/g, "_").toUpperCase()}`;
+      return [
+        {
+          text: `export ${variable}=${secret}\ncodex mcp add ${serverName} --url ${deviceUrl}/api/mcp --bearer-token-env-var ${variable}`,
+        },
+      ];
+    },
   },
   {
     id: "other",
@@ -152,6 +156,25 @@ const clientById = (id: AgentClientId) =>
   agentClients.find(client => client.id === id) ?? apiClient;
 
 const tailscaleDocsUrl = "https://jetkvm.com/docs/networking/tailscale";
+
+function hostOf(url: string) {
+  return url.replace(/^https?:\/\//, "");
+}
+
+function networkLabel(address: AgentAddress) {
+  const host = hostOf(address.url);
+  if (address.network === "tailscale") return "Tailscale";
+  if (host.endsWith(".local")) return "Local name";
+  if (/^[\d.]+$/.test(host) || host.startsWith("[")) return "IP address";
+  return host;
+}
+
+function addressLabels(addresses: AgentAddress[]) {
+  const labels = addresses.map(networkLabel);
+  return labels.map((label, index) =>
+    labels.indexOf(label) === labels.lastIndexOf(label) ? label : hostOf(addresses[index].url),
+  );
+}
 
 const capabilities = [
   "See the screen",
@@ -406,12 +429,13 @@ function ConnectFlow({
   tokens,
   addresses,
   defaultAddress,
+  hostname,
   throughCloud,
   onCreate,
   onClose,
 }: Pick<
   AgentAccessSettingsProps,
-  "tokens" | "addresses" | "defaultAddress" | "throughCloud" | "onCreate"
+  "tokens" | "addresses" | "defaultAddress" | "hostname" | "throughCloud" | "onCreate"
 > & {
   kind: ConnectKind;
   onClose: () => void;
@@ -425,6 +449,7 @@ function ConnectFlow({
   const [expires, setExpires] = useState(kind === "api" ? "never" : "30");
   const [url, setUrl] = useState<string | null>(null);
   const address = addresses.find(option => option.url === (url ?? defaultAddress)) ?? addresses[0];
+  const serverName = hostname?.replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "") || "jetkvm";
   const localOnlyThroughCloud =
     throughCloud && addresses.every(option => option.network === "local");
 
@@ -454,22 +479,24 @@ function ConnectFlow({
     setStep(4);
   };
 
+  const labels = addressLabels(addresses);
   const addressTabs = (
     <div className="flex min-w-0 gap-x-1 overflow-x-auto select-none [scrollbar-width:none]">
-      {addresses.map(option => (
+      {addresses.map((option, index) => (
         <button
           key={option.url}
           type="button"
           onClick={() => setUrl(option.url)}
+          title={hostOf(option.url)}
           className={cx(
-            "flex shrink-0 items-center gap-x-1.5 rounded-sm px-2.5 py-1 font-mono text-xs transition-colors",
+            "flex shrink-0 items-center gap-x-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors",
             address.url === option.url
               ? "bg-white/15 text-white shadow-xs"
               : "text-slate-400 hover:bg-white/5 hover:text-slate-200",
           )}
         >
           {option.network === "tailscale" && <SiTailscale className="h-3 w-3 shrink-0" />}
-          {option.url.replace(/^https?:\/\//, "")}
+          {labels[index]}
         </button>
       ))}
       {addresses.every(option => option.network !== "tailscale") && (
@@ -590,59 +617,51 @@ function ConnectFlow({
         }
         summary={selectedRole?.title}
       >
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="space-y-2">
           {roles.map(option => (
             <button
               key={option.value}
               type="button"
               onClick={() => setRole(option.value)}
-              className={cx(optionCard, optionCardState(role === option.value))}
+              className={cx(
+                optionCard,
+                "w-full flex-row gap-x-3",
+                optionCardState(role === option.value),
+              )}
             >
-              <div className="flex w-full items-start justify-between">
-                <Card className="w-auto">
-                  <div className="p-1">
-                    <option.Icon className="h-4 w-4 shrink-0 text-blue-700 dark:text-blue-400" />
-                  </div>
-                </Card>
-                <Radio checked={role === option.value} />
-              </div>
-              <div className="mt-3 flex items-center gap-x-2">
-                <h3 className="text-sm font-semibold text-black dark:text-white">{option.title}</h3>
-                {option.recommended && (
-                  <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] leading-none font-medium text-blue-800 dark:bg-blue-900/60 dark:text-blue-200">
-                    Recommended
-                  </span>
-                )}
-              </div>
-              <p className="mt-0.5 min-h-12 text-xs text-slate-700 dark:text-slate-300">
-                {option.effect}
-              </p>
-              <ul className="mt-3 w-full space-y-1.5 border-t border-slate-800/10 pt-3 dark:border-slate-300/10">
-                {capabilities.map((capability, index) => {
-                  const allowed = index < option.allowed;
-                  return (
+              <Card className="w-auto shrink-0">
+                <div className="p-1">
+                  <option.Icon className="h-4 w-4 shrink-0 text-blue-700 dark:text-blue-400" />
+                </div>
+              </Card>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-x-2">
+                  <h3 className="text-sm font-semibold text-black dark:text-white">
+                    {option.title}
+                  </h3>
+                  {option.recommended && (
+                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] leading-none font-medium text-blue-800 dark:bg-blue-900/60 dark:text-blue-200">
+                      Recommended
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-xs text-slate-700 dark:text-slate-300">{option.effect}</p>
+                <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                  {capabilities.slice(0, option.allowed).map(capability => (
                     <li
                       key={capability}
-                      className={cx(
-                        "flex items-start gap-x-1.5 text-xs",
-                        allowed
-                          ? "text-black dark:text-white"
-                          : "text-slate-400 line-through decoration-slate-400/60 dark:text-slate-500",
-                      )}
+                      className="flex items-center gap-x-1 text-xs text-black dark:text-white"
                     >
-                      {allowed ? (
-                        <LuCheck
-                          strokeWidth={3.5}
-                          className="mt-0.5 h-3 w-3 shrink-0 text-green-600 dark:text-green-400"
-                        />
-                      ) : (
-                        <LuX className="mt-0.5 h-3 w-3 shrink-0" />
-                      )}
+                      <LuCheck
+                        strokeWidth={3.5}
+                        className="h-3 w-3 shrink-0 text-green-600 dark:text-green-400"
+                      />
                       {capability}
                     </li>
-                  );
-                })}
-              </ul>
+                  ))}
+                </ul>
+              </div>
+              <Radio checked={role === option.value} />
             </button>
           ))}
         </div>
@@ -738,7 +757,7 @@ function ConnectFlow({
                 </div>
               </div>
             )}
-            {client.fields(address.url, connection.secret).map((field, index) => (
+            {client.fields(address.url, connection.secret, serverName).map((field, index) => (
               <Snippet
                 key={field.label ?? index}
                 {...field}
@@ -783,6 +802,7 @@ export default function AgentAccessSettings({
   tokens,
   addresses,
   defaultAddress,
+  hostname,
   throughCloud,
   onEnabledChange,
   onCreate,
@@ -915,6 +935,7 @@ export default function AgentAccessSettings({
               tokens={tokens}
               addresses={addresses}
               defaultAddress={defaultAddress}
+              hostname={hostname}
               throughCloud={throughCloud}
               onCreate={async (...token) => {
                 const created = await onCreate(...token);

@@ -247,6 +247,19 @@ test('a pause of lost keys reaches as far as the key is judged, and a lost mouse
   assert.deepEqual(judge(rows(15, 'mouse'), criteria).failures.map(f => [f.measure, f.t - T0]), [['mouseMovesLost', 15_000]]);
 });
 
+test('a key typed while the page moves to another address is not lost on either board, and a key typed after the move is', () => {
+  for (const board of ['ethernet', 'wifi']) {
+    const criteria = readJsonc(path.join(here, '..', board, 'criteria.jsonc'));
+    for (const [variable, on] of [['https', true], ['https', false], ['tailscale', true], ['tailscale', false]]) {
+      const lostKeys = lostAt => judge([change(variable, on, 10, 1.8),
+        ...withHid(recording(30, { hid: true }), { sends: [[0x04, T0 + lostAt * 1000 - 3500]] })], criteria)
+        .failures.filter(f => f.measure === 'keysLost').map(f => f.t - T0);
+      assert.deepEqual(lostKeys(15), [], `${board}, ${variable} ${on}`);
+      assert.deepEqual(lostKeys(16), [16_000], `${board}, ${variable} ${on}`);
+    }
+  }
+});
+
 test('a rule is checked during a change that does not pause it', () => {
   const criteria = rules({ measure: 'deviceRestarts', max: 0 });
   const rows = [change('mount', true, 5, 10), ...recording(20, {}, { restartAt: 8 })];
@@ -3505,7 +3518,7 @@ test('a Linux host sets a display mode of the wanted size at the rate nearest to
   fs.writeFileSync(path.join(directory, 'gi', '__init__.py'), '');
   fs.writeFileSync(path.join(directory, 'gi', 'repository.py'), `
 import json, os
-monitor = ("HDMI-A-0", "JET", "JetKVM v1", "P4TC358743")
+monitor = ("HDMI-A-0", "CID", "JetKVM v1", "P4TC358743")
 mode = lambda w, h, hz, **flags: ("%dx%d@%.3f" % (w, h, hz), w, h, hz, 1.0, [1.0], flags)
 modes = [mode(1280, 720, 60.0), mode(1280, 720, 29.97), mode(1280, 720, 30.0), mode(1680, 1050, 30.0),
          mode(1920, 1080, 29.97), mode(1920, 1080, 30.0, **{"is-current": True, "is-preferred": True})]
