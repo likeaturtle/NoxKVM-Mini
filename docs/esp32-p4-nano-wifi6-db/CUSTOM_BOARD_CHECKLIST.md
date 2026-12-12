@@ -74,7 +74,7 @@
 | 项目 | 实现及检查 |
 | --- | --- |
 | 板型与镜像 | 为自制板增加有线和 Wi-Fi 两个构建目标及各自的 OTA SKU，共用屏、双键和 HDMI 的板级能力定义。Wi-Fi 目标额外启用 C5 ROM 刷写。将两种镜像加入识别和发布工具。 |
-| 共板的两种装配 | 两种自制板镜像共用屏、按键、TC358743、TF 和 USB 的引脚定义，各用独立 OTA SKU。Wi-Fi 镜像启用 C5 首刷、Wi-Fi 和 BLE；有线镜像跳过 C5 首刷和 BLE，关闭 ESP-Hosted，slot 1 空闲，经 IP101 联网。现有 `waveshare_ethernet` 可参考网络启动路径，其中本地屏和按键已关闭。 |
+| 共板的两种装配 | 两种自制板镜像共用屏、按键、TC358743、TF 和 USB 的引脚定义，各用独立 OTA SKU。Wi-Fi 镜像启用 C5 首刷、Wi-Fi 和 BLE；有线镜像跳过 C5 首刷和 BLE，关闭 ESP-Hosted，slot 1 空闲，经 IP101 联网。微雪板有线版 `waveshare_ethernet` 的网络、本地屏和按键启动路径可供参考。 |
 | 存储与内存 | 自制板显式继承微雪 TF 的 slot 0、GPIO45 低有效供电、无检测开关时的 CMD13 轮询；同步检查构建条件和驱动条件。按原型从 QIO Flash、200 MHz PSRAM 起步，启屏后实测视频预留缓冲及剩余连续内存。[TF 构建配置](../../components/jetkvm_virtual_media/CMakeLists.txt) · [微雪无线配置](../../sdkconfig.waveshare_wifi.defaults) |
 | C5 | 扩展 [C5 组件构建条件](../../components/jetkvm_c5_wifi/CMakeLists.txt)，嵌入 bootloader、分区表、初始 OTA 数据和从机应用，启用 `CONFIG_SERIAL_FLASHER_PORT_SDIO`。刷写器及 ESP-Hosted 运行驱动都使用第 1 节引脚。启动时校验不可变段，仅改写差异段；版本一致时保留 bootloader 管理的 OTA 数据。刷后释放 SDIO，再启动 Hosted，并核对 P4 应用能放进 6 MiB OTA 槽。 |
 | 镜像配对 | 首次移植优先验证仓库内置的 2.12.3 从机镜像与原版 `RX_MAX_SIZE` 接收配置，先确认模组 Flash、晶振、Wi-Fi 和 BLE 均兼容。微雪台架验证的是出厂 2.12.9 配 `streaming`；选用该组合时需有可再分发、可复现的匹配镜像。将镜像和对应 P4 参数作为同一发布物管理。[从机镜像说明](../../components/jetkvm_c5_wifi/firmware/README.md) |

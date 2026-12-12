@@ -140,10 +140,22 @@ int main(void) {
     assert(TC358743_I2C_SCL == (JETKVM_BOARD_WAVESHARE_NANO ? 8 : 5));
     assert(TC358743_INT == (JETKVM_BOARD_WAVESHARE_NANO ? -1 : 33));
     assert(TC358743_RST == 32);
-    assert(video_preview_requested(false) == !JETKVM_BOARD_WAVESHARE_NANO);
+    const bool has_screen = !(JETKVM_BOARD_WAVESHARE_NANO && JETKVM_BOARD_WIFI);
+    if (has_screen) {
+        assert(JETKVM_SCREEN_PIN_MOSI == 3 && JETKVM_SCREEN_PIN_BACKLIGHT == 4);
+        assert(JETKVM_SCREEN_PIN_SCLK == (JETKVM_BOARD_WAVESHARE_NANO ? 5 : 13));
+        assert(JETKVM_SCREEN_PIN_DC == (JETKVM_BOARD_WIFI ? 14 : 20));
+        assert(JETKVM_SCREEN_PIN_RST == (JETKVM_BOARD_WIFI ? 15 : 21));
+        assert(JETKVM_SCREEN_PIN_CS == (JETKVM_BOARD_WIFI ? 16 : 22));
+    }
+    if (JETKVM_BOARD_WAVESHARE_NANO && JETKVM_BOARD_ETHERNET) {
+        assert(JETKVM_BUTTON_SW2_PIN == 47 && JETKVM_BUTTON_SW3_PIN == 23);
+    }
+    assert((JETKVM_VIDEO_MODE_BUTTON_PIN >= 0) == !JETKVM_BOARD_WAVESHARE_NANO);
+    assert(video_preview_requested(false) == has_screen);
     s_network_available = true;
     assert(!video_preview_requested(false));
-    assert(video_preview_requested(true) == !JETKVM_BOARD_WAVESHARE_NANO);
+    assert(video_preview_requested(true) == has_screen);
 }
 """)
     for wifi, waveshare in ((0, 0), (1, 0), (0, 1), (1, 1)):

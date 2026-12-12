@@ -208,6 +208,9 @@ typedef struct {
  */
 esp_err_t jetkvm_virtual_media_init(void);
 
+/* Boot only, before storage starts: SW2 on GPIO47 shares the TF I/O rail. */
+esp_err_t jetkvm_virtual_media_prepare_io_power(void);
+
 /**
  * Erase the detected TF card: create a fresh exFAT filesystem with
  * the images folder, mounted at once, and give its space in `space`. A card

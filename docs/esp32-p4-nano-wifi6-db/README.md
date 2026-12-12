@@ -4,7 +4,7 @@
 
 本指南适用于微雪 ESP32-P4-NANO-WIFI6-DB 开发板，使用外接 TC358743XBG 桥板、15 针 CSI 排线和单独的复位线。自制衍生板计划集成桥片，有线和 Wi-Fi 两种装配都启用 SPI 屏和双键菜单。画原理图时请使用[自制板硬件调整清单](CUSTOM_BOARD_CHECKLIST.md)。
 
-**现有两种微雪固件均以无屏方式启动。** 有线版 `waveshare_ethernet` 使用固件 SKU `waveshare-p4-nano-wifi6-db-ethernet`，旧构建参数 `waveshare_nano_wifi6_db` 也指向它。无线版 `waveshare_wifi` 使用独立 SKU `waveshare-p4-nano-wifi6-db-wireless`。两版均已在用户的 TC358743 V1.0 桥板上锁定 1080p30 输入，并验证浏览器出画。USB 键鼠和音频的被控机端行为、桥板 I²C 空闲电压及长时间视频性能仍待实测。
+微雪板有线版已启用[外接 SPI 屏](#wired-spi-screen)，微雪板 Wi-Fi 版以无屏方式启动。 有线版 `waveshare_ethernet` 使用固件 SKU `waveshare-p4-nano-wifi6-db-ethernet`，旧构建参数 `waveshare_nano_wifi6_db` 也指向它。无线版 `waveshare_wifi` 使用独立 SKU `waveshare-p4-nano-wifi6-db-wireless`。两版均已在用户的 TC358743 V1.0 桥板上锁定 1080p30 输入，并验证浏览器出画。USB 键鼠和音频的被控机端行为、桥板 I²C 空闲电压及长时间视频性能仍待实测。
 
 无线版通过 SDMMC slot 1 使用板载 C5。实测的出厂从机固件为 2.12.9，配合 P4 的 streaming 接收模式已通过 BLE 配网和重启重连。微雪原板的 C5 BOOT 只引到排针，IO27 经 R17 上拉，P4 控制 EN；这套接线下，空白 C5 需要独立首刷。已经能通信的 C5 可在具备从机 OTA 支持及分区时经 SDIO 更新，当前微雪固件尚未集成该升级流程。[C5 镜像与刷写机制](../../components/jetkvm_c5_wifi/firmware/README.md)
 
@@ -22,6 +22,28 @@ idf.py -B build-waveshare-wifi -DJETKVM_BOARD_VARIANT=waveshare_wifi build
 **合并后的 TF 复验。** 12 月 11 日的修正 `b29ef72` 使微雪版在独立检测任务里使用 CMD13，并保留单块和多块写入的每事件 3 秒超时上限。GPIO45 仍用于卡供电。微雪板有线版已实测空闲拔卡和上传中拔卡。两次插回原卡后均自动挂载并可再次上传。上传中拔卡会返回写入错误，本次留下的零字节 `.incomplete` 文件可在重插后删除。两版仍待验证带卡冷启动和空槽启动后插卡，微雪板 Wi-Fi 版另待复测上述热插拔流程。[合并及验证记录](HANDOFF.md#upstream-tf)
 
 仅验证无外设启动时，保留网线和 Type-C 串口，拔下屏幕、TF 卡、采集桥与目标 USB。用 `idf.py -B build-waveshare-ethernet -p <串口> flash monitor` 写入后，核对串口板型日志和 `ETH Got IP` 地址。在同一局域网从浏览器打开该 IP，完成网页首次设置并重启，确认设置保留；拔插网线后再验证网页可达。
+
+<a id="wired-spi-screen"></a>
+
+## 微雪板有线版 SPI 屏接线
+
+微雪板有线版使用 SPI2、20 MHz 驱动 240×240 ST7789P3，支持两枚外接常开按键。断电接线，并按模组资料确认 VCC 支持 3.3 V、BL 接受高电平有效的 3.3 V PWM 控制信号。若 BL 是 LED 供电脚，需按模组规格配置背光驱动。[微雪排针图](https://github.com/waveshareteam/ESP32-P4-NANO-WIFI6-DB/blob/main/assert/Header.webp)
+
+| 屏幕丝印 | BL | CS | DC | RST | SDA（MOSI） | SCL（SCLK） | VCC | GND |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 微雪排针 | P1-12 | P1-16 | P1-13 | P1-15 | P2-9 | P1-11 | P1-1 | P1-14 |
+| 板端信号 | GPIO4 | GPIO22 | GPIO20 | GPIO21 | GPIO3 | GPIO5 | 3V3 | GND |
+
+两枚常开按键使用 ESP32-P4 内部上拉，每个按键只接信号和地。松开为高电平，按下为低电平。
+
+| 按键 | 信号脚 | 常开触点另一端 |
+| --- | --- | --- |
+| SW2 | P2-15（GPIO47） | P1-9（GND） |
+| SW3 | P1-7（GPIO23） | P1-9（GND） |
+
+固件在屏幕启动前启用 LDO4，空 TF 卡槽也能使用按键。按默认屏幕方向，在亮屏的状态页短按任一键进入菜单，短按 SW2 下移，长按 SW2 约 0.7 秒选中普通菜单项，短按 SW3 返回。转屏后按屏边图标操作。串口应出现 `SW3=GPIO23 top, SW2=GPIO47 bottom drive the local UI`。
+
+实板验收时，冷启动观察开机图标，接入网线取得 DHCP 地址后核对屏上的 IP。串口应出现 `ST7789P3 ready` 和 `MOSI=3 SCLK=5 DC=20 RST=21 CS=22 BL=4`。SPI 接口只有发送线，实际出画和背光需目视确认。接入有效 HDMI 源后拔下网线，确认本地预览出画；重新接入网线，确认屏幕恢复状态页、浏览器恢复视频。
 
 ## 硬件连接
 
@@ -94,7 +116,7 @@ idf.py -B build-waveshare-wifi -DJETKVM_BOARD_VARIANT=waveshare_wifi build
 | 有线网络 | 复用 IP101 驱动。微雪 PHY 地址为 1，RESET 为 GPIO51，MDC/MDIO 为 GPIO31/52，GPIO50 接外部 50 MHz RMII 参考时钟。按微雪例程核对 RMII 引脚，实测 DHCP、网页首次设置和拔线重连。[网络初始化](../../components/jetkvm_board_network/jetkvm_board_network.c) |
 | TF 与虚拟介质 | 使用 SDMMC slot 0、4 位总线，CLK/CMD 为 GPIO43/44，D0–D3 为 GPIO39–42，GPIO45 低有效供电，I/O 供电用 LDO4。微雪板启用内部上拉，通过 SD 状态命令判断移除，空槽定时重新探测。启动挂载支持 FAT32 和 exFAT，保留显式格式化操作。网页可用空间和镜像列表分别通过 `/storage/space` 和 `/storage/files` 查询，镜像目录为卡上的 `/jetkvm/images`。[TF 实现](../../components/jetkvm_virtual_media/jetkvm_virtual_media.c) · [槽位选择](../../components/jetkvm_virtual_media/CMakeLists.txt) |
 | HDMI 与音频 | 共享 GPIO7/8 的 I²C 总线，由一个组件管理总线生命周期。将复位和可选 INT 按板型配置。桥板 X1 自带 27 MHz 时钟，可沿用现有 PLL 参数；P4 的 LDO3 仍需为本机 MIPI D-PHY 供电。复用 EDID、HPD、双通道 CSI、H.264 和 WebRTC，按 P4 修订核对色序。项目现有音频通道是 USB Audio，可独立验收，无需接桥板 H1 或板载 ES8311。[桥驱动](../../components/jetkvm_hdmi_bridge/jetkvm_hdmi_bridge.c) · [视频链路](../../components/jetkvm_video/README.md) · [音频链路](../../components/jetkvm_audio/README.md) |
-| 无线与本地屏 | C5 使用 slot 1，CLK/CMD 为 GPIO18/19，D0–D3 为 GPIO14–17，EN 为 GPIO54。后续两个版本都要启用本地屏、背光和 SW2/SW3。自制板方案选用 ST7789P3 SPI 屏，按键和屏控避开 C5 引脚；Wi-Fi 版另在屏上显示配网码和热点二维码。[自制板接线与验收](CUSTOM_BOARD_CHECKLIST.md) |
+| 无线与本地屏 | C5 使用 slot 1，CLK/CMD 为 GPIO18/19，D0–D3 为 GPIO14–17，EN 为 GPIO54。微雪板有线版已启用 SPI 屏、背光和双键菜单。微雪板 Wi-Fi 版的屏幕与按键待适配。自制板方案选用 ST7789P3 SPI 屏，按键和屏控避开 C5 引脚；Wi-Fi 版另在屏上显示配网码和热点二维码。[自制板接线与验收](CUSTOM_BOARD_CHECKLIST.md) |
 
 ## 实施顺序与验收
 

@@ -18,7 +18,7 @@
 #define JETKVM_BOARD_WAVESHARE_NANO 0
 #endif
 
-#define JETKVM_BOARD_HAS_LOCAL_SCREEN (!JETKVM_BOARD_WAVESHARE_NANO)
+#define JETKVM_BOARD_HAS_LOCAL_SCREEN (!JETKVM_BOARD_WAVESHARE_NANO || JETKVM_BOARD_ETHERNET)
 #define JETKVM_BOARD_HAS_HDMI_CAPTURE 1
 
 #define TC358743_RST 32
@@ -36,11 +36,19 @@
 
 #define JETKVM_SCREEN_PIN_MOSI 3
 #define JETKVM_SCREEN_PIN_BACKLIGHT 4
+#if JETKVM_BOARD_WAVESHARE_NANO && JETKVM_BOARD_ETHERNET
+#define JETKVM_SCREEN_PIN_SCLK 5
+#else
 #define JETKVM_SCREEN_PIN_SCLK 13
+#endif
 
-/* Front push buttons, active low behind external 10 kOhm pull-ups. SW3 is
- * on GPIO23 on the Ethernet board and GPIO17 on the Wi-Fi board (see
- * docs/hardware-variants.md). */
+/* The Waveshare Ethernet header buttons short to ground. The original
+ * boards have external 10 kOhm pull-ups. */
+#if JETKVM_BOARD_WAVESHARE_NANO && JETKVM_BOARD_ETHERNET
+#define JETKVM_BUTTON_PULL_UP GPIO_PULLUP_ENABLE
+#else
+#define JETKVM_BUTTON_PULL_UP GPIO_PULLUP_DISABLE
+#endif
 #define JETKVM_BUTTON_SW2_PIN 47
 #if JETKVM_BOARD_WIFI
 #define JETKVM_BUTTON_SW3_PIN 17
@@ -49,7 +57,11 @@
 #endif
 
 /* With CONFIG_JETKVM_SCREEN_BUTTONS off, SW3 toggles the HDMI preview mode. */
+#if JETKVM_BOARD_WAVESHARE_NANO
+#define JETKVM_VIDEO_MODE_BUTTON_PIN (-1)
+#else
 #define JETKVM_VIDEO_MODE_BUTTON_PIN JETKVM_BUTTON_SW3_PIN
+#endif
 
 /* Hardware SKU sent to the release API (?sku=) and the cloud (X-Device-SKU).
  * One per board variant because the variants are separate images; the cloud

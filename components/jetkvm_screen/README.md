@@ -13,12 +13,13 @@ This component drives the 240x240 ST7789P3 status display. It renders a direct p
 
 ## Hardware
 
-The panel uses SPI2 at 20 MHz, four-wire SPI mode 0, with MOSI on GPIO3, SCLK on GPIO13 and backlight PWM on GPIO4. The connector has no MISO line, so `miso_io_num` is `-1`. The control pins differ by board:
+The panel uses SPI2 at 20 MHz, four-wire SPI mode 0, with MOSI on GPIO3, SCLK as listed below and backlight PWM on GPIO4. The connector has no MISO line, so `miso_io_num` is `-1`. The clock and control pins depend on the board.
 
-| Board | DC | Reset | CS |
-| --- | --- | --- | --- |
-| Ethernet | GPIO20 | GPIO21 | GPIO22 |
-| Wi-Fi | GPIO14 | GPIO15 | GPIO16 |
+| Board | SCLK | DC | Reset | CS |
+| --- | --- | --- | --- | --- |
+| Original Mini Ethernet | GPIO13 | GPIO20 | GPIO21 | GPIO22 |
+| Original Mini Wi-Fi | GPIO13 | GPIO14 | GPIO15 | GPIO16 |
+| Waveshare Ethernet | GPIO5 | GPIO20 | GPIO21 | GPIO22 |
 
 The panel runs big-endian RGB565 with color inversion on. Rotation uses the ST7789 MADCTL register, not software. LVGL stores pixels little-endian, so they are byte-swapped before each SPI DMA transfer.
 
@@ -44,7 +45,7 @@ While capture is locked, the display shows an aspect-preserving preview with an 
 
 The preview bypasses LVGL, and the CPU never reads the source image. The pixel-processing accelerator (PPA) converts the packed YUV420 capture buffer to RGB565 and scales it into one of two PSRAM DMA buffers while SPI sends the other. A preview task in `jetkvm_video` holds the capture buffer during the PPA read, so capture never waits for the display. Only the newest frame is kept.
 
-Firmware boots in H.264-only mode. SW3 (active low; GPIO17 on the Wi-Fi board, GPIO23 on the Ethernet board) toggles between H.264-only and screen-only modes. The two are exclusive: a mode change rebuilds the capture pipeline so no buffer is owned by both consumers.
+Firmware boots in H.264-only mode. On original boards with the button menu disabled, SW3 (active low; GPIO17 on the Wi-Fi board, GPIO23 on the Ethernet board) toggles between H.264-only and screen-only modes. The two are exclusive: a mode change rebuilds the capture pipeline so no buffer is owned by both consumers.
 
 ## Constraints
 

@@ -20,6 +20,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_random.h"
+#include "esp_rom_sys.h"
 #include "esp_timer.h"
 #include "esp_vfs_fat.h"
 #include "diskio_sdmmc.h"
@@ -1773,7 +1774,7 @@ bool jetkvm_virtual_media_card_in_slot(void)
 #endif
 }
 
-static esp_err_t power_cycle_slot_locked(void)
+esp_err_t jetkvm_virtual_media_prepare_io_power(void)
 {
     /*
      * On-chip LDO channel 4 (LDO_VO4) powers the VDD_IO_5 domain behind
@@ -1796,7 +1797,17 @@ static esp_err_t power_cycle_slot_locked(void)
         }
         ESP_LOGI(TAG,
                  "TF IO voltage ready: LDO_VO4/VDD_IO_5=3300 mV for GPIO39..48");
-        vTaskDelay(pdMS_TO_TICKS(2));
+        esp_rom_delay_us(2000);
+    }
+
+    return ESP_OK;
+}
+
+static esp_err_t power_cycle_slot_locked(void)
+{
+    esp_err_t error = jetkvm_virtual_media_prepare_io_power();
+    if (error != ESP_OK) {
+        return error;
     }
 
     /* Clamp every card signal before opening Q1. The board's five 51 kOhm
@@ -1809,7 +1820,7 @@ static esp_err_t power_cycle_slot_locked(void)
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_DISABLE,
     };
-    esp_err_t error = gpio_config(&bus_low);
+    error = gpio_config(&bus_low);
     if (error != ESP_OK) {
         return error;
     }

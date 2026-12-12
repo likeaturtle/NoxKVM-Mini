@@ -25,6 +25,8 @@ for api in (
 ):
     assert api in source
     assert api in main
+screen_start = source[source.index("esp_err_t jetkvm_board_network_screen_start(void)"):]
+assert screen_start.index("jetkvm_virtual_media_prepare_io_power()") < screen_start.index("jetkvm_screen_start()")
 assert main.index("jetkvm_board_network_screen_start") < main.index("jetkvm_board_network_ethernet_start")
 assert main.index("jetkvm_board_network_ethernet_start") < main.index("webrtc_transport_start")
 assert main.index("webrtc_transport_start") < main.index("jetkvm_board_network_screen_status_start")

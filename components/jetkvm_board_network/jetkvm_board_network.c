@@ -28,6 +28,7 @@
 #include "jetkvm_usb_debugging.h"
 #include "jetkvm_usb_hid.h"
 #include "jetkvm_video.h"
+#include "jetkvm_virtual_media.h"
 #include "lwip/etharp.h"
 #include "lwip/esp_netif_net_stack.h"
 #include "lwip/netif.h"
@@ -524,6 +525,12 @@ static void screen_status_task(void *argument)
 
 esp_err_t jetkvm_board_network_screen_start(void)
 {
+#if JETKVM_BOARD_WAVESHARE_NANO && JETKVM_BOARD_ETHERNET && CONFIG_JETKVM_SCREEN_BUTTONS
+    esp_err_t power_error = jetkvm_virtual_media_prepare_io_power();
+    if (power_error != ESP_OK) {
+        return power_error;
+    }
+#endif
     esp_err_t error = jetkvm_screen_start();
     if (error != ESP_OK) {
         return error;

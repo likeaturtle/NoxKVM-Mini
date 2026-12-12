@@ -526,7 +526,7 @@ static esp_err_t direct_h264_pipeline_submit(app_ctx_t *ctx,
                                              int64_t capture_timestamp_us);
 static void direct_h264_pipeline_encode_task(void *arg);
 static void screen_preview_task(void *arg);
-#if JETKVM_BOARD_HAS_LOCAL_SCREEN && !CONFIG_JETKVM_SCREEN_BUTTONS
+#if JETKVM_VIDEO_MODE_BUTTON_PIN >= 0 && !CONFIG_JETKVM_SCREEN_BUTTONS
 static void video_mode_button_task(void *arg);
 #endif
 static bool screen_preview_pipeline_submit(app_ctx_t *ctx,
@@ -2829,7 +2829,7 @@ static void screen_preview_task(void *arg)
     }
 }
 
-#if JETKVM_BOARD_HAS_LOCAL_SCREEN && !CONFIG_JETKVM_SCREEN_BUTTONS
+#if JETKVM_VIDEO_MODE_BUTTON_PIN >= 0 && !CONFIG_JETKVM_SCREEN_BUTTONS
 static void video_mode_button_task(void *arg)
 {
     app_ctx_t *ctx = (app_ctx_t *)arg;
@@ -5170,7 +5170,7 @@ static void hdmi_capture_task(void *arg)
             MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
         ESP_ERROR_CHECK(preview_task_created == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
     }
-#if JETKVM_BOARD_HAS_LOCAL_SCREEN && !CONFIG_JETKVM_SCREEN_BUTTONS
+#if JETKVM_VIDEO_MODE_BUTTON_PIN >= 0 && !CONFIG_JETKVM_SCREEN_BUTTONS
     BaseType_t button_task_created = xTaskCreatePinnedToCore(
         video_mode_button_task, "video_mode_button",
         VIDEO_MODE_BUTTON_TASK_STACK, &ctx, tskIDLE_PRIORITY + 1, NULL, 0);

@@ -6,7 +6,7 @@
 
 ## 从哪里继续
 
-2026-12-11 已确认，后续有线版和 Wi-Fi 版都要启用本地屏幕、背光和 SW2/SW3 双键菜单。现有微雪实板记录对应无屏固件，两版的屏幕与按键适配均待实现和实测。自制共板方案采用 240×240 ST7789P3 SPI 屏，两版共用接线，具体引脚以定版网表为准。[自制板硬件调整清单](CUSTOM_BOARD_CHECKLIST.md)
+2026-12-11 已确认，后续有线版和 Wi-Fi 版都要启用本地屏幕、背光和 SW2/SW3 双键菜单。现有微雪实板记录对应无屏固件，微雪板有线版现已按[排针接线表](README.md#wired-spi-screen)启用屏幕、背光和双键菜单，待实板验收。微雪板 Wi-Fi 版仍待屏幕和按键适配。自制共板方案采用 240×240 ST7789P3 SPI 屏，两版共用接线，具体引脚以定版网表为准。[自制板硬件调整清单](CUSTOM_BOARD_CHECKLIST.md)
 
 | 项目 | 交接值 |
 | --- | --- |
@@ -76,7 +76,7 @@
 | 功能 | 当前缺口 | 下一项改动与验收 |
 | --- | --- | --- |
 | C5 Wi-Fi、BLE 配网和热点 | 微雪 C5 的 slot 1 为 CLK18、CMD19、D0–D3 为 GPIO14–17、EN54。GPIO7 用作桥片 SDA，微雪固件跳过原 Mini W 的 C5 自动刷写。测试版已验证 BLE 配网和 Wi-Fi 重连，正式版的屏上取码与菜单操作待接屏验收。 | 按上节验收正式配网，再验证热点进出、断网找回及 C5 slot 1 与 TF slot 0 并发。可参考微雪 `03_wifistation`、`08_eth2ap`。[板型定义](../../components/jetkvm_board_config/include/jetkvm_board_config.h) · [C5 启动和配网](../../components/jetkvm_c5_wifi/jetkvm_c5_wifi.c) · [原从机固件](../../components/jetkvm_c5_wifi/firmware/README.md) |
-| 两版本地屏与按键 | 当前两个微雪镜像均关闭本地屏和按键。 | 在两个后续构建目标中启用 `JETKVM_BOARD_HAS_LOCAL_SCREEN` 和 `CONFIG_JETKVM_SCREEN_BUTTONS`，按实物映射 SPI、背光和两枚按键。两版均验收开机画面、双键导航、设备状态和 HDMI 本地预览，并保留拔屏启动回归。Wi-Fi 版另按上节验证屏上取码和菜单配网。[原屏组件](../../components/jetkvm_screen/README.md) |
+| 两版本地屏与按键 | 微雪板有线版已启用 SPI 屏和双键菜单，微雪板 Wi-Fi 版仍关闭屏幕和按键。 | 在微雪板 Wi-Fi 版适配屏幕、映射两枚按键并启用 `CONFIG_JETKVM_SCREEN_BUTTONS`。两版均验收开机画面、双键导航、设备状态和 HDMI 本地预览，并保留拔屏启动回归。Wi-Fi 版另按上节验证屏上取码和菜单配网。[原屏组件](../../components/jetkvm_screen/README.md) |
 | 发布和综合负载工具 | 板型已有独立 SKU，台架构建映射已加入微雪。发布脚本默认打包原板，显式传入 `--include-waveshare` 会同时打包微雪两种 SKU；综合负载运行器按板型目录读取 `criteria.jsonc`、`known-failures.jsonc`，仓库只提供原两板目录。 | 发布前验证升级源能按两种 SKU 分发微雪镜像，并在实板分别验证同 SKU 升级。跑综合负载前补齐微雪判定文件并按实测建立阈值；直接套原板视频阈值会掩盖当前功能差异。[发布脚本](../../tools/release_r2.sh) · [发布配置测试](../../tools/tests/test_release_configuration.py) · [台架构建映射](../../tools/combined_load/runner/build.mjs) · [负载运行入口](../../tools/combined_load/runner/run.mjs) |
 
 ## 已有实现，仍缺微雪实板验收

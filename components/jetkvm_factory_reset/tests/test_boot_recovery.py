@@ -96,7 +96,8 @@ int main(void) {
     /* Only the boots that continue apply USB debugging, once each. */
     assert(usb_debugging_starts==continued);
 #if JETKVM_BOARD_WAVESHARE_NANO
-    assert(screen_calls == 0 && (radio_calls > 0) == JETKVM_BOARD_WIFI);
+    assert((screen_calls > 0) == JETKVM_BOARD_ETHERNET);
+    assert((radio_calls > 0) == JETKVM_BOARD_WIFI);
 #endif
     puts("Boot gate: reset/radio/commit failure blocks normal services; success continues without reboot: PASS");
 }

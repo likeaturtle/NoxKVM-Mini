@@ -692,8 +692,7 @@ void jetkvm_screen_buttons_init(TaskHandle_t task, uint32_t notify_bits)
     const gpio_config_t config = {
         .pin_bit_mask = (1ULL << JETKVM_BUTTON_SW2_PIN) | (1ULL << JETKVM_BUTTON_SW3_PIN),
         .mode = GPIO_MODE_INPUT,
-        /* Both buttons carry an external 10 kOhm pull-up to ESP_3V3. */
-        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_up_en = JETKVM_BUTTON_PULL_UP,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_ANYEDGE,
     };
