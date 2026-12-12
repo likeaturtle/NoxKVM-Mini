@@ -11,7 +11,7 @@ Select a board at configure time with `-DJETKVM_BOARD_VARIANT=<variant>`. Each a
 | Waveshare Ethernet | `waveshare_ethernet` | `build-waveshare-ethernet` | `waveshare-p4-nano-wifi6-db-ethernet` |
 | Waveshare Wi-Fi | `waveshare_wifi` | `build-waveshare-wifi` | `waveshare-p4-nano-wifi6-db-wireless` |
 
-The previous `waveshare_nano_wifi6_db` option selects Waveshare Ethernet and builds the current Ethernet SKU. Devices running the previous SKU require a one-time serial flash to switch to this image. Waveshare Ethernet supports the [external SPI screen](esp32-p4-nano-wifi6-db/README.md#wired-spi-screen) with SW2 on GPIO47 and SW3 on GPIO23. Waveshare Wi-Fi is headless. The pin table below describes the original Mini boards. See the [Waveshare port](esp32-p4-nano-wifi6-db/README.md) for its wiring and hardware verification status.
+The previous `waveshare_nano_wifi6_db` option selects Waveshare Ethernet and builds the current Ethernet SKU. Devices running the previous SKU require a one-time serial flash to switch to this image. Both Waveshare variants use the same [external SPI screen and buttons](esp32-p4-nano-wifi6-db/README.md#wired-spi-screen), with SW2 on GPIO47 and SW3 on GPIO23. The pin table below describes the original Mini boards. See the [Waveshare port](esp32-p4-nano-wifi6-db/README.md) for its wiring and hardware verification status.
 
 Waveshare Ethernet has captured 1080p30 HDMI through the TC358743 on J3 and displayed it in the browser. Waveshare Wi-Fi has also captured 1080p30 from the same adapter and displayed it in the browser. The onboard Type-C port provides power and UART. J2 and P2 expose the same target-facing USB data pair. See the [P2 wiring and VBUS isolation notes](esp32-p4-nano-wifi6-db/README.md#p2-usb-c).
 

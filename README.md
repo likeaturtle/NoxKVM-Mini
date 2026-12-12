@@ -97,7 +97,7 @@ idf.py -B build-waveshare-wifi -p /dev/cu.usbmodemXXXX flash monitor
 
 **查看有线版 IP。** 将网线接入启用了 DHCP 的网络，在串口日志中找到 `ETH Got IP:` 后的设备 IP，然后在同一局域网的浏览器中打开该地址。
 
-微雪板有线版支持外接 240×240 ST7789P3 SPI 屏，针位见[有线版屏幕接线](docs/esp32-p4-nano-wifi6-db/README.md#wired-spi-screen)。微雪板 Wi-Fi 版采用无屏配置。两版均在 TC358743 V1.0 外接桥板上验证了 1080p30 输入和浏览器出画。板载 Type-C 用于供电和串口，目标 USB 走 J2 或 P2。12 月 11 日合入上游后，提交 `b29ef72` 修正了微雪 TF 检卡路径，微雪板有线版已通过空闲热插拔和上传中拔卡后的写入恢复测试。两版的带卡冷启动及微雪板 Wi-Fi 版的热插拔仍待实测。[微雪硬件指南](docs/esp32-p4-nano-wifi6-db/README.md) · [交接与验证记录](docs/esp32-p4-nano-wifi6-db/HANDOFF.md)
+微雪板有线版和微雪板 Wi-Fi 版共用同一套 240×240 ST7789P3 SPI 屏和双键接线，针位见[微雪板屏幕与按键接线](docs/esp32-p4-nano-wifi6-db/README.md#wired-spi-screen)。两版均在 TC358743 V1.0 外接桥板上验证了 1080p30 输入和浏览器出画。板载 Type-C 用于供电和串口，目标 USB 走 J2 或 P2。12 月 11 日合入上游后，提交 `b29ef72` 修正了微雪 TF 检卡路径，微雪板有线版已通过空闲热插拔和上传中拔卡后的写入恢复测试。两版的带卡冷启动及微雪板 Wi-Fi 版的热插拔仍待实测。[微雪硬件指南](docs/esp32-p4-nano-wifi6-db/README.md) · [交接与验证记录](docs/esp32-p4-nano-wifi6-db/HANDOFF.md)
 
 自制衍生板规划为一张 PCB、两种装配，均集成 TC358743、240×240 SPI 屏和两枚菜单键。有线版留空 C5 并使用 IP101，Wi-Fi 版装 C5 并预留 P4 经 SDIO 自动首刷的电路。两种自制板的专用固件和实板验收仍待完成。[自制板硬件调整清单](docs/esp32-p4-nano-wifi6-db/CUSTOM_BOARD_CHECKLIST.md)
 
@@ -105,14 +105,14 @@ idf.py -B build-waveshare-wifi -p /dev/cu.usbmodemXXXX flash monitor
 
 ### 微雪 Wi-Fi 版首次配网（蓝牙 BLE）
 
-**先确认六位配网码从哪里取。** 当前微雪板 Wi-Fi 版采用无屏配置。无屏台架可用带 `+codelog` 后缀的测试固件，它在 Type-C 串口的 `Wi-Fi setup code:` 后打印固定码 `246810`。若有该测试固件，可直接按下方步骤配网；从源码构建时使用独立目录：
+**先确认六位配网码从哪里取。** 微雪板 Wi-Fi 版正式固件从外接 SPI 屏取码。无屏台架可用带 `+codelog` 后缀的测试固件，它在 Type-C 串口的 `Wi-Fi setup code:` 后打印固定码 `246810`。若有该测试固件，可直接按下方步骤配网；从源码构建时使用独立目录：
 
 ```sh
 idf.py -B build-waveshare-wifi-bench -DJETKVM_BOARD_VARIANT=waveshare_wifi -DJETKVM_WIFI_SETUP_LOG_CODE=1 build
 idf.py -B build-waveshare-wifi-bench -p /dev/cu.usbmodemXXXX flash monitor
 ```
 
-正式固件生成随机六位码，仅在配网客户端通过 BLE 连接后显示在设备本地屏幕上，串口不会输出该码。微雪正式版首次配网的屏上取码入口待屏幕适配后可用。已有 Wi-Fi 凭据的设备会自动尝试重连。[测试版与正式版的配网差异](docs/esp32-p4-nano-wifi6-db/HANDOFF.md#微雪-wi-fi-测试版与正式版)
+正式固件生成随机六位码，仅在配网客户端通过 BLE 连接后显示在设备本地屏幕上，串口不会输出该码。已联网时可从屏幕菜单选择 `Set up Wi-Fi` 重新配网。已有 Wi-Fi 凭据的设备会自动尝试重连。[测试版与正式版的配网差异](docs/esp32-p4-nano-wifi6-db/HANDOFF.md#微雪-wi-fi-测试版与正式版)
 
 1. 接好 C5 外接天线，打开电脑蓝牙，将开发板放在电脑旁。首次启动后，在串口找到 `Wi-Fi setup: connect to BLE device JetKVM_XXXXXX`，记下实际设备名。
 2. 用 Mac 或 PC 上支持 Web Bluetooth 的 Chrome 打开配网页，点击 **Connect to device**，在浏览器弹出的列表中选择与串口同名的设备。无需先在系统蓝牙设置里配对。[打开 JetKVM 无线配网页](https://jetkvm.com/wireless)

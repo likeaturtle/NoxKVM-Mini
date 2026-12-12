@@ -19,7 +19,7 @@ The panel uses SPI2 at 20 MHz, four-wire SPI mode 0, with MOSI on GPIO3, SCLK as
 | --- | --- | --- | --- | --- |
 | Original Mini Ethernet | GPIO13 | GPIO20 | GPIO21 | GPIO22 |
 | Original Mini Wi-Fi | GPIO13 | GPIO14 | GPIO15 | GPIO16 |
-| Waveshare Ethernet | GPIO5 | GPIO20 | GPIO21 | GPIO22 |
+| Waveshare Ethernet and Wi-Fi | GPIO5 | GPIO20 | GPIO21 | GPIO22 |
 
 The panel runs big-endian RGB565 with color inversion on. Rotation uses the ST7789 MADCTL register, not software. LVGL stores pixels little-endian, so they are byte-swapped before each SPI DMA transfer.
 

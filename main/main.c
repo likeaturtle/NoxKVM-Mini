@@ -1070,8 +1070,8 @@ void app_main(void)
     return;
 #endif
 #if JETKVM_BOARD_WAVESHARE_NANO
-    ESP_LOGI(TAG, "Board variant: Waveshare ESP32-P4-NANO-WIFI6-DB (%s)",
-             JETKVM_BOARD_WIFI ? "Wi-Fi, headless" : "Ethernet, SPI screen");
+    ESP_LOGI(TAG, "Board variant: Waveshare ESP32-P4-NANO-WIFI6-DB (%s, SPI screen)",
+             JETKVM_BOARD_WIFI ? "Wi-Fi" : "Ethernet");
 #elif JETKVM_BOARD_WIFI
     ESP_LOGI(TAG, "Board variant: wifi (FPC2 screen + ESP32-C5 SDIO)");
 #else

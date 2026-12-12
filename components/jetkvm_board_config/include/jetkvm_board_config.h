@@ -18,7 +18,7 @@
 #define JETKVM_BOARD_WAVESHARE_NANO 0
 #endif
 
-#define JETKVM_BOARD_HAS_LOCAL_SCREEN (!JETKVM_BOARD_WAVESHARE_NANO || JETKVM_BOARD_ETHERNET)
+#define JETKVM_BOARD_HAS_LOCAL_SCREEN 1
 #define JETKVM_BOARD_HAS_HDMI_CAPTURE 1
 
 #define TC358743_RST 32
@@ -36,24 +36,13 @@
 
 #define JETKVM_SCREEN_PIN_MOSI 3
 #define JETKVM_SCREEN_PIN_BACKLIGHT 4
-#if JETKVM_BOARD_WAVESHARE_NANO && JETKVM_BOARD_ETHERNET
+#define JETKVM_BUTTON_SW2_PIN 47
+#if JETKVM_BOARD_WAVESHARE_NANO
 #define JETKVM_SCREEN_PIN_SCLK 5
-#else
-#define JETKVM_SCREEN_PIN_SCLK 13
-#endif
-
-/* The Waveshare Ethernet header buttons short to ground. The original
- * boards have external 10 kOhm pull-ups. */
-#if JETKVM_BOARD_WAVESHARE_NANO && JETKVM_BOARD_ETHERNET
 #define JETKVM_BUTTON_PULL_UP GPIO_PULLUP_ENABLE
 #else
+#define JETKVM_SCREEN_PIN_SCLK 13
 #define JETKVM_BUTTON_PULL_UP GPIO_PULLUP_DISABLE
-#endif
-#define JETKVM_BUTTON_SW2_PIN 47
-#if JETKVM_BOARD_WIFI
-#define JETKVM_BUTTON_SW3_PIN 17
-#else
-#define JETKVM_BUTTON_SW3_PIN 23
 #endif
 
 /* With CONFIG_JETKVM_SCREEN_BUTTONS off, SW3 toggles the HDMI preview mode. */
@@ -76,13 +65,14 @@
 #define JETKVM_DEVICE_SKU "jetkvm-mini-ethernet"
 #endif
 
-#if JETKVM_BOARD_WIFI
+#if JETKVM_BOARD_WIFI && !JETKVM_BOARD_WAVESHARE_NANO
 /* Netlist FPC2: LCD_DC, LCD_RST and LCD_CS. */
 #define JETKVM_SCREEN_PIN_DC 14
 #define JETKVM_SCREEN_PIN_RST 15
 #define JETKVM_SCREEN_PIN_CS 16
 
-#if !JETKVM_BOARD_WAVESHARE_NANO
+#define JETKVM_BUTTON_SW3_PIN 17
+
 /* Netlist FPC1: C5 control and four-bit SDIO host connection. */
 #define JETKVM_C5_PIN_BOOT 7
 #define JETKVM_C5_PIN_EN 9
@@ -92,9 +82,9 @@
 #define JETKVM_C5_PIN_SDIO_D1 21
 #define JETKVM_C5_PIN_SDIO_D2 22
 #define JETKVM_C5_PIN_SDIO_D3 23
-#endif
 #else
-/* Ethernet-board screen connector nets. */
+/* Original Ethernet and both Waveshare variants share these four GPIOs. */
+#define JETKVM_BUTTON_SW3_PIN 23
 #define JETKVM_SCREEN_PIN_DC 20
 #define JETKVM_SCREEN_PIN_RST 21
 #define JETKVM_SCREEN_PIN_CS 22
